@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Pilot 2 task A stimuli</title>
+        <!-- Sanity check of pilot 2's task A (size task) stimuli, drawn with the task's own stimulus.js
+             and DESIGN, so it always shows the current levels. Not part of the task. Open locally (no
+             server needed). Task D's: ../taskD_depth/stimuli.html. -->
+        <script src="../stimulus.js"></script>
+        <script src="../common.js"></script>
+        <script src="design.js"></script>
+        <style>
+            body { background: #222; color: #ddd; font-family: sans-serif; margin: 0; padding: 16px; }
+            h2 { margin: 32px 0 4px; font-size: 18px; }
+            p.note { margin: 0 0 12px; color: #999; font-size: 14px; }
+            a { color: #8ab4f8; }
+            .grid { display: grid; gap: 12px; }
+            figure { margin: 0; }
+            canvas { width: 100%; height: auto; display: block; cursor: zoom-in; image-rendering: pixelated; }
+            figcaption { font-size: 12px; color: #aaa; margin-top: 2px; font-family: monospace; }
+            figure.excluded canvas { outline: 4px solid #e33; opacity: 0.6; }
+            figure.excluded figcaption { color: #f66; font-weight: bold; }
+        </style>
+    </head>
+    <body>
+        <h1>Pilot 2, task A (size) stimuli</h1>
+        <p class="note">
+            Drawn at 800 x 600 (Pyllusion's default) with seed 1. Images are scaled to fit, so dither may
+            look finer than it is: click one to open it at full size. "panel ratio" is the predicted
+            left/right panel luminance ratio (1 = matched). Red-framed images would be EXCLUDED by
+            <code>DESIGN.exclude</code>. <code>?gap=0.04</code> previews another gap throughout.
+        </p>
+        <div id="sections"></div>
+        <script>
+            const W = 800
+            const H = 600
+            const params = new URLSearchParams(location.search)
+            if (params.has("gap")) DESIGN.fixed.gap = Number(params.get("gap"))
+            const base = Object.assign({}, DESIGN.fixed, { width: W, height: H, seed: 1, difference: 0.1, illusion_strength: 1 })
+            const densities = DESIGN.factors.density
+
+            function section(title, note, columns, cells) {
+                const root = document.getElementById("sections")
+                root.insertAdjacentHTML("beforeend", "<h2>" + title + "</h2><p class='note'>" + note + "</p>")
+                const grid = document.createElement("div")
+                grid.className = "grid"
+                grid.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0, 1fr))"
+                root.appendChild(grid)
+                for (const options of cells) {
+                    const figure = document.createElement("figure")
+                    const canvas = document.createElement("canvas")
+                    const caption = document.createElement("figcaption")
+                    const o = Object.assign({}, base, options)
+                    if (isExcluded(DESIGN, o)) figure.className = "excluded"
+                    try {
+                        const p = Chromostereopsis.draw(canvas, Chromostereopsis.parameters(o))
+                        caption.textContent =
+                            "strength " + o.illusion_strength + " | diff " + o.difference + " | density " + o.density +
+                            " | gap " + o.gap + " | panel ratio " + p.Luminance_Panel_Ratio.toFixed(2) +
+                            (isExcluded(DESIGN, o) ? " | EXCLUDED" : "")
+                    } catch (error) {
+                        caption.textContent = "error: " + error.message
+                    }
+                    canvas.addEventListener("click", () => {
+                        const tab = window.open()
+                        if (tab) tab.document.write("<body style='margin:0;background:#000'><img src='" + canvas.toDataURL() + "'></body>")
+                    })
+                    figure.append(canvas, caption)
+                    grid.appendChild(figure)
+                }
+            }
+
+            // 1. Gap candidates at the hardest strength (0: disc and surround the same purple, so only the
+            //    gap marks the disc's edge) and at a weak one (0.33)
+            const gaps = [0.02, 0.03, 0.04]
+            for (const strength of [0, 0.33]) {
+                section(
+                    "Gap candidates, strength " + strength,
+                    "Rows = density, columns = gap (" + gaps.join(", ") + "; design.js uses " + DESIGN.fixed.gap + "). " +
+                        (strength === 0 ? "At strength 0 the black gap is the disc's only edge: check the disc can be made out at density 0.5." : "A weak colour separation."),
+                    gaps.length,
+                    densities.flatMap((density) => gaps.map((gap) => ({ density, gap, illusion_strength: strength })))
+                )
+            }
+
+            // 2. Illusion strength, at each density
+            for (const density of densities) {
+                section(
+                    "Illusion strength (density " + density + ")",
+                    "All " + DESIGN.illusion_strength.length + " strength levels, difference 0.1 (left larger), gap " + base.gap + ".",
+                    3,
+                    DESIGN.illusion_strength.map((s) => ({ illusion_strength: s, density }))
+                )
+            }
+
+            // 3. Difference: smallest to largest, both signs
+            section(
+                "Difference",
+                "All " + DESIGN.difference.length + " levels, positive (left larger) then negative. Strength 1, density " + densities[0] + ".",
+                3,
+                DESIGN.difference.flatMap((d) => [{ difference: d, density: densities[0] }, { difference: -d, density: densities[0] }])
+            )
+        </script>
+    </body>
+</html>

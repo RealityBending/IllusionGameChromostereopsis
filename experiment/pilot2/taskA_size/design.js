@@ -1,7 +1,7 @@
-// Task 1, size task: the experimental design. Sets of trials that fully cross the two main
-// parameters, with the remaining stimulus factors assigned by balanced randomisation. Also holds
-// the helpers (shuffle, exclusions, ...) and the settings shared with task 2 (`fixed`, `exclude`,
-// `fixation_duration`, `mask`), so it loads before task2_depth/design.js.
+// Task A, size task: the experimental design. Sets of trials that fully cross the two main
+// parameters, with the remaining stimulus factor (density) assigned by balanced randomisation. Also
+// holds the stimulus settings shared with task D (`fixed`, `exclude`, `fixation_duration`, `mask`),
+// so it loads before taskD_depth/design.js. Generic helpers (shuffle, ...) are in ../common.js.
 //
 // The two parameters of interest are task difficulty (`difference`, the objective area difference
 // between the discs) and `illusion_strength` (the chromatic separation between each disc and its
@@ -9,14 +9,12 @@
 // that is 42 trials, so the session length is a multiple of 42 (`n_sets`). The sign of the
 // difference (which side is larger) is balanced as described at signPlan().
 //
-// The other stimulus factors are what the pilot is exploring. They are not crossed with the grid
-// (that would need thousands of trials) but assigned within each set by *balanced randomisation*:
-// every level appears equally often (up to rounding) and the orders are shuffled independently, so
-// the factors are orthogonal to the grid and to each other in expectation. Pooled across
-// participants, a (mixed) regression can then estimate their main effects and interactions.
+// Density is not crossed with the grid but assigned within each set by *balanced randomisation*:
+// every level appears equally often (14 times per set of 42) in shuffled order, so it is orthogonal
+// to the grid in expectation.
 
 const DESIGN = {
-    n_sets: 6, // number of full difficulty x strength grids; 1 = 42 trials, 6 = 252. Keep it even, so
+    n_sets: 4, // number of full difficulty x strength grids; 1 = 42 trials, 4 = 168. Keep it even, so
     // every sign pattern is paired with its mirror image (see signPlan)
     n_blocks: 4, // trials are split evenly across blocks, with a break screen in between
 
@@ -32,31 +30,23 @@ const DESIGN = {
     illusion_strength: [-1, -0.67, -0.33, 0, 0.33, 0.67, 1],
 
     // Remaining stimulus factors, each with the levels to be balanced within a set. A level can also
-    // be an object, which sets several options at once: that is how two factors are crossed rather
-    // than balanced separately. Pilot 2 fixes all of pilot 1's factors but density, and crosses it
-    // with `outline`, a solid coloured outline in the disc's own colour at its edge (0 = none; 0.01
-    // = the same width as the black gap, `fixed.gap`, on any screen). Of the 6 combinations (`density_outline_all`), two are excluded (see `exclude`),
-    // leaving 4 distinct conditions, balanced within each set of 42 (10 or 11 each).
-    density_outline_all: [0.1, 0.5, 1].flatMap((density) => [0, 0.01].map((outline) => ({ density, outline }))),
+    // be an object, which sets several options at once (to cross two factors rather than balance
+    // them separately). Pilot 2 fixes all of pilot 1's factors but density, at the 4 px dither size,
+    // and from 0.5 up only: below that the disc's edge is too ill-defined to judge size by. Density 1
+    // is solid, the control for the dither claim.
     factors: {
-        density_outline: null, // set below: density_outline_all minus the excluded combinations
+        density: [0.5, 0.75, 1],
     },
 
     // Combinations that make no sense as a trial. Each rule is a predicate on the trial's options that
     // returns true when the trial must be excluded. Offending trials are repaired by swapping factor
-    // levels with another trial, so the marginal balance of every factor is preserved.
-    // A rule that does not depend on the trial's grid cell (strength, difference) removes the
-    // combination from the factor's levels altogether (see below).
-    exclude: [
-        // Density 0.1 without the coloured outline: 9 in 10 dither cells are black, so the gap is lost and the
-        // disc's edge is only where the dot colour changes, too ill-defined to judge size by (and
-        // invisible at strength 0, where disc and surround are the same purple)
-        (o) => o.density === 0.1 && o.outline === 0,
-        // Density 1 with the coloured outline: the outline is invisible on a solid disc, so this is
-        // the same image as density 1 without it. Not repeated; density 1 (no outline) serves as the
-        // solid reference for both the with- and without-outline comparisons
-        (o) => o.density === 1 && o.outline > 0,
-    ],
+    // levels with another trial, so the marginal balance of every factor is preserved (density would
+    // then no longer be fully balanced against strength).
+    // Check by eye in stimuli.html, in particular strength 0 at density 0.5, where disc and surround
+    // are the same purple and only the black gap marks the disc's edge. Add a rule here for any
+    // combination where the disc is hard to make out, e.g.
+    //     (o) => o.illusion_strength === 0 && o.density === 0.5,
+    exclude: [],
 
     // Held constant
     fixed: {
@@ -68,10 +58,13 @@ const DESIGN = {
         luminance2: 1,
         dither_shared: true,
         equiluminant: true,
-        gap: 0.01, // may hide a purple seam that screens can show where red meets blue
+        gap: 0.03, // black gap between disc and surround (pilot 1: 0, 0.02, 0.06).
+        // Hides the purple seam screens can show where red meets blue, and gives the disc an edge
+        // at every density, including strength 0 where disc and surround are the same purple
         size: 0.5, // disc diameter (proportion of canvas height)
         dither_size: 4, // pixels
         size_panel: null, // surround fills its half
+        outline: 0, // no coloured outline (saved for a later pilot)
     },
 
     fixation_duration: [600, 1100], // ms, uniform jitter
@@ -83,31 +76,8 @@ const DESIGN = {
 }
 
 // Derived
-DESIGN.factors.density_outline = DESIGN.density_outline_all.filter((combo) => !isExcluded(DESIGN, combo))
 DESIGN.n_per_set = DESIGN.difference.length * DESIGN.illusion_strength.length
 DESIGN.n_total = DESIGN.n_sets * DESIGN.n_per_set
-
-// --- Helpers -----------------------------------------------------------------------------------
-function shuffle(array) {
-    const a = array.slice()
-    for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-        ;[a[i], a[j]] = [a[j], a[i]]
-    }
-    return a
-}
-
-// n values in which each level appears floor(n/k) or ceil(n/k) times, in random order
-function balancedLevels(levels, n) {
-    const out = []
-    const cycle = shuffle(levels)
-    for (let i = 0; i < n; i++) out.push(cycle[i % cycle.length])
-    return shuffle(out)
-}
-
-function randomInteger(min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min
-}
 
 // --- Signs of the difference (which side is larger), balanced three ways -------------------------
 // Pilot 1 balanced the sign only within each strength level of a set, so a given magnitude could end
@@ -151,22 +121,12 @@ function makeSet(design, set, signOf) {
     return shuffle(cells)
 }
 
-// A factor level is either a value (sets the option of that name) or an object (sets several options)
-function applyLevel(options, name, level) {
-    if (level !== null && typeof level === "object") Object.assign(options, level)
-    else options[name] = level
-}
-
 // --- Exclusions --------------------------------------------------------------------------------
 // Options of trial i as they stand (grid cell + current factor columns), for checking the rules
 function trialOptions(cells, columns, i) {
     const options = Object.assign({}, cells[i])
     for (const name of Object.keys(columns)) applyLevel(options, name, columns[name][i])
     return options
-}
-
-function isExcluded(design, options) {
-    return (design.exclude || []).some((rule) => rule(options))
 }
 
 // Make every trial pass the exclusion rules by swapping one factor level between an offending trial

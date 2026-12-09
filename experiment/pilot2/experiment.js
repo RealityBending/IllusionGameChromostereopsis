@@ -1,10 +1,14 @@
-// Experiment runtime: screens, trial loop, timing, data logging and export. No dependencies.
-// Works with a keyboard (arrow keys, space) and with touch (tap the left or right half of the screen).
+// Experiment runtime: the session's flow, tasks A and D, data logging, saving and export. Tasks B
+// and C run from their own folders (taskB_vernier/vernier.js, taskC_match/match.js), the calibration
+// from calibration/calibration.js; helpers are in common.js. No dependencies.
+//
+// Session: device check (silent unless it fails) > consent > demographics > calibration > A (size, 2AFC) > B (vernier) >
+// C (size matching) > D (depth slider, optional) > end. Participants see the tasks numbered 1 to 4.
+// Desktop and laptop only, keyboard throughout (and the mouse for task D's slider).
 
 const Experiment = (() => {
     // --- Data log -------------------------------------------------------------------------------
-    // One JSON container for the whole session. Each trial is logged as its own object holding the
-    // trial's order, timing, response and the full stimulus parameter dictionary.
+    // One JSON container for the whole session. Each trial or setting is logged as its own object.
     // Random participant id (8 alphanumeric characters) plus the session's date and time, both as an
     // ISO timestamp (UTC) and as the participant's local date/time with their timezone
     function randomId(n = 8) {
@@ -25,115 +29,119 @@ const Experiment = (() => {
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
         },
         demographics: {},
+        calibration: null,
         design: null,
-        trials: [], // task 1, size task
-        depth_trials: [], // task 2, depth task
+        size_trials: [], // task A
+        vernier_trials: [], // task B
+        match_trials: [], // task C
+        depth_trials: [], // task D
     }
-    let trials = []
+    let sizeTrials = []
     let depthTrials = []
     let canvasSize = { width: 800, height: 600 }
 
     // A test run (`?test` in the URL, or the page opened from disk or a local server) is saved like
     // any other, but under a name starting `test_` and with `test: true` in the session, so it can
-    // be told apart from participants' data (data/download.py counts it separately)
-    // `?task=2` skips consent, demographics and the size task and starts at the depth task, for
-    // checking task 2 without doing task 1 first. It always counts as a test run.
+    // be told apart from participants' data (data/download.py counts it separately).
+    // `?task=B` (or A, C, D) skips consent and demographics and starts at that task; `?calib=skip`
+    // replaces the calibration by nominal values (flagged). Both always count as a test run.
     const urlParams = new URLSearchParams(location.search)
-    const startTask = urlParams.get("task") === "2" ? 2 : 1
+    const TASKS = ["A", "B", "C", "D"]
+    const startTask = TASKS.includes((urlParams.get("task") || "").toUpperCase()) ? urlParams.get("task").toUpperCase() : "A"
+    const skipCalibration = urlParams.get("calib") === "skip"
     const isTest =
         urlParams.has("test") ||
-        startTask === 2 ||
+        urlParams.has("task") ||
+        skipCalibration ||
         location.protocol === "file:" ||
         ["localhost", "127.0.0.1", ""].includes(location.hostname)
     log.session.test = isTest
     log.session.start_task = startTask
 
-    // Whether the device *can* take touch (logged as `touch_device`). Not used for the wording: it is
-    // also true of touchscreen laptops, whose users have a keyboard and use it.
-    const hasTouch = navigator.maxTouchPoints > 0 || "ontouchstart" in window
-    // Whether the instructions speak of tapping or of keys (logged as `input_wording`). A first guess
-    // from the primary pointer (a finger rather than a mouse or trackpad), replaced by the device
-    // answered in the demographics. Taps and keys are accepted either way; this is only the wording.
-    let isTouch = window.matchMedia?.("(pointer: coarse)").matches ?? hasTouch
+    // --- Recruitment platform ------------------------------------------------------------------
+    // Platform-neutral. A recruitment platform passes participant ids in the study link's URL
+    // parameters; `id_params` names those to log (under `session.recruitment.ids`), so a file can be
+    // matched to a submission (check whether the data deposit is public before collecting: README >
+    // Before collecting). At the end, participants who arrived with the first of them are given a
+    // button to `return_url`, with `{code}` replaced by the code for how the session ended:
+    // `completed` for a full session, `no_card` for the "I don't have a card" exit.
+    // TODO before collecting: fill in from the platform's study settings. Empty = no ids logged, no
+    // return button (as now).
+    const RECRUITMENT = {
+        id_params: [], // e.g. the platform's participant, study and session id parameters
+        return_url: "", // the platform's completion link, with {code} where the code goes
+        codes: { completed: "", no_card: "" },
+    }
+    if (RECRUITMENT.id_params.length && urlParams.has(RECRUITMENT.id_params[0])) {
+        log.session.recruitment = {
+            ids: Object.fromEntries(RECRUITMENT.id_params.map((name) => [name, urlParams.get(name)])),
+        }
+    }
+
+    // After saving: the button back to the platform, with the code for how the session ended. Without
+    // a link or code (not yet set), the participant is asked to return to the platform themselves.
+    function showRecruitmentReturn(stopped) {
+        if (!log.session.recruitment) return
+        const code = stopped === "no_card" ? RECRUITMENT.codes.no_card : RECRUITMENT.codes.completed
+        const box = document.getElementById("recruitment-return")
+        box.innerHTML = code && RECRUITMENT.return_url
+            ? "<p><a class='button' href='" + RECRUITMENT.return_url.replace("{code}", encodeURIComponent(code)) +
+              "'>Return to finish</a></p>"
+            : "<p>Please return to the study website to finish.</p>"
+        box.style.display = "block"
+    }
+    const runs = (task) => TASKS.indexOf(task) >= TASKS.indexOf(startTask) && (task !== "D" || DEPTH_DESIGN.enabled)
 
     // --- Screens --------------------------------------------------------------------------------
     function show(id) {
+        // A button keeps the focus after a click, and a later Enter or space would click it again
+        document.activeElement?.blur?.()
         document.querySelectorAll(".screen").forEach((s) => (s.style.display = "none"))
         document.getElementById(id).style.display = "flex"
     }
 
-    // Show the keyboard or the touch wording of the instructions. Laptop/desktop get the keyboard
-    // wording and tablet/phone the touch one; "other" keeps the pointer-based guess.
-    function applyInputWording(device) {
-        if (device === "laptop" || device === "desktop") isTouch = false
-        if (device === "tablet" || device === "phone") isTouch = true
-        document.querySelectorAll(".kb-only").forEach((e) => (e.style.display = isTouch ? "none" : ""))
-        document.querySelectorAll(".touch-only").forEach((e) => (e.style.display = isTouch ? "" : "none"))
+    // A screen whose button (or Enter/space) continues
+    async function showAndContinue(id, keys = ["Space"]) {
+        show(id)
+        await sleep(300) // so that the key that ended the previous screen cannot skip this one
+        await waitForKey(keys)
     }
 
-    // --- Responses: keyboard and touch ----------------------------------------------------------
-    // `keys` are KeyboardEvent.code values ("ArrowLeft", "Space"); event.key is accepted as well.
-    // With `touch`, a tap on the left half of the screen counts as ArrowLeft, on the right half as
-    // ArrowRight, and any tap counts as Space when Space is the only key expected. An on-screen
-    // button with a `data-key` attribute counts as that key; in the depth task (ArrowDown expected)
-    // a tap only counts on such a button, since half-screens cannot give three answers.
-    const KEY_ALIASES = { " ": "Space", Spacebar: "Space", Left: "ArrowLeft", Right: "ArrowRight", Up: "ArrowUp", Down: "ArrowDown" }
-
-    function waitForResponse(keys, touch = true) {
+    // --- Device check: desktop or laptop ------------------------------------------------------------
+    // Stops on touch-only devices (no fine pointer: phones, most tablets) and on screens under
+    // MIN_WIDTH px wide, with a message. A window narrower than that on a large enough screen only has
+    // to be enlarged. Otherwise nothing is shown. The keyboard is confirmed by the calibration's card
+    // match, which can only be done with the arrow keys.
+    const MIN_WIDTH = 1000
+    function deviceCheck() {
+        const finePointer = window.matchMedia?.("(any-pointer: fine)").matches ?? true
+        const touchOnly = !finePointer
+        const smallScreen = Math.max(screen.width, screen.height) < MIN_WIDTH
+        Object.assign(log.session, { fine_pointer: finePointer, touch_points: navigator.maxTouchPoints || 0 })
+        const text = document.getElementById("gate-text")
+        if (touchOnly || smallScreen) {
+            log.session.gate = touchOnly ? "touch_only" : "small_screen"
+            text.innerHTML =
+                "<p>Sorry, this study only runs on a <b>desktop or laptop computer with a keyboard</b>.</p>" +
+                "<p>Please come back on a computer. You can close this page.</p>"
+            show("screen-gate")
+            return new Promise(() => {}) // stops here
+        }
+        if (window.innerWidth >= MIN_WIDTH) return Promise.resolve()
+        text.innerHTML = "<p>Your browser window is too narrow. Please make it larger (or maximise it) to continue.</p>"
+        show("screen-gate")
         return new Promise((resolve) => {
-            function done(key, modality, extra) {
-                document.removeEventListener("keydown", onKey)
-                document.removeEventListener("pointerdown", onPointer)
-                resolve(Object.assign({ key: key, modality: modality, time: performance.now() }, extra))
+            function onResize() {
+                if (window.innerWidth < MIN_WIDTH) return
+                window.removeEventListener("resize", onResize)
+                resolve()
             }
-            function onKey(event) {
-                if (event.repeat) return
-                const pressed = keys.includes(event.code) ? event.code : KEY_ALIASES[event.key] || event.key
-                if (keys.includes(pressed)) {
-                    event.preventDefault()
-                    done(pressed, "keyboard", {})
-                }
-            }
-            function onPointer(event) {
-                if (!touch) return
-                if (event.pointerType === "mouse" && event.button !== 0) return
-                let key
-                const button = event.target.closest?.("[data-key]")
-                if (button) {
-                    key = button.dataset.key
-                } else if (keys.includes("ArrowDown")) {
-                    return
-                } else if (keys.length === 1 && keys[0] === "Space") {
-                    key = "Space"
-                } else {
-                    key = event.clientX < window.innerWidth / 2 ? "ArrowLeft" : "ArrowRight"
-                }
-                if (keys.includes(key)) {
-                    event.preventDefault()
-                    done(key, event.pointerType || "touch", { x: Math.round(event.clientX), y: Math.round(event.clientY) })
-                }
-            }
-            document.addEventListener("keydown", onKey)
-            document.addEventListener("pointerdown", onPointer)
+            window.addEventListener("resize", onResize)
         })
     }
 
-    function sleep(ms) {
-        return new Promise((resolve) => setTimeout(resolve, ms))
-    }
-
-    // Resolves, with a timestamp, at the start of the next frame: the callback runs just before the
-    // browser paints, so style changes made before the call are on screen within that frame. Falls
-    // back to a timer in case the browser is not painting at all (e.g. the tab is not visible), so a
-    // trial cannot hang.
-    function nextPaint() {
-        return Promise.race([
-            new Promise((resolve) => requestAnimationFrame(() => resolve(performance.now()))),
-            sleep(250).then(() => performance.now()),
-        ])
-    }
-
-    // --- Canvas size: fixed for the session, 4:3 like Pyllusion's 800x600, fitted to the viewport -
+    // --- Task A canvas: fixed for the session, 4:3 like Pyllusion's 800x600, fitted to the viewport
+    // (as in pilot 1, so retinal size varies with viewing distance; the calibration records it)
     function fitCanvas() {
         let h = Math.floor(Math.min(window.innerHeight * 0.85, (window.innerWidth * 0.96 * 3) / 4))
         // A window without usable dimensions (hidden tab, not yet laid out) falls back to Pyllusion's
@@ -168,7 +176,7 @@ const Experiment = (() => {
         }
     }
 
-    // --- Instructions: worked examples with the correct response animated -----------------------
+    // --- Task A instructions: worked examples with the correct response animated -----------------
     // Same colour context in both (red disc on blue on the left), only the size difference changes.
     // The difference is far larger than any used in the task, so the answer is obvious.
     function drawExamples() {
@@ -234,8 +242,8 @@ const Experiment = (() => {
         document.getElementById("progress-fill").style.width = Math.round((100 * done) / total) + "%"
     }
 
-    // --- One trial ------------------------------------------------------------------------------
-    async function runTrial(trial, perBlock) {
+    // --- Task A: one trial ----------------------------------------------------------------------
+    async function runSizeTrial(trial, perBlock) {
         const fixation = document.getElementById("fixation")
         const canvas = document.getElementById("stimulus")
         setProgress(trial.trial_in_block - 1, perBlock)
@@ -256,104 +264,61 @@ const Experiment = (() => {
         fixation.style.visibility = "hidden"
         canvas.style.visibility = "visible"
         const onset = await nextPaint()
-        const response = await waitForResponse(["ArrowLeft", "ArrowRight"])
+        const response = await waitForKey(["ArrowLeft", "ArrowRight"])
         // Replace the stimulus by the noise mask at once (the canvas stays visible), then blank it
         const maskDuration = await showMask(canvas, params)
         canvas.style.visibility = "hidden"
         setProgress(trial.trial_in_block, perBlock)
 
         const correctResponse = params.Difference > 0 ? "ArrowLeft" : "ArrowRight"
-        log.trials.push({
+        record("size", {
             task: "size",
             order: trial.trial,
             set: trial.set,
             block: trial.block,
             trial_in_block: trial.trial_in_block,
             isi: isi,
-            render_time: Math.round(renderTime * 100) / 100, // ms spent drawing the stimulus during the ISI
+            render_time: round(renderTime), // ms spent drawing the stimulus during the ISI
             stimulus_onset: Math.round(onset),
             response: response.key,
-            response_modality: response.modality, // "keyboard", "touch", "mouse" or "pen"
-            response_x: response.x ?? null, // tap position, for touch/mouse responses
-            response_y: response.y ?? null,
             correct_response: correctResponse,
             correct: response.key === correctResponse,
-            rt: Math.round((response.time - onset) * 100) / 100,
+            rt: round(response.time - onset),
             mask_duration: maskDuration,
             parameters: params,
         })
-        stage("trial", log.trials[log.trials.length - 1])
         await sleep(200) // short blank between the mask and the next fixation
     }
 
-    // --- Blocks ---------------------------------------------------------------------------------
-    // Task 1 accuracy and mean RT, shown on the end screen only: not on the break screens, so that
-    // participants do not change how they judge size to raise their score (the illusion lowers it).
-    // Empty when there are no trials (a `?task=2` test run).
-    function summary(items) {
-        if (!items.length) return ""
-        const accuracy = items.filter((t) => t.correct).length / items.length
-        const rt = items.reduce((s, t) => s + t.rt, 0) / items.length
-        return "<p>For task 1, your accuracy was <b>" + Math.round(accuracy * 100) +
-            "%</b> and your average response time was <b>" + Math.round(rt) + " ms</b>.</p>"
-    }
-
-    // End screen: what the participant saw in task 2, from the red and blue disc trials only (purple
-    // has no colour difference). Percentages of those trials; the rest were "No difference".
-    function depthSummary(items) {
-        const colored = items.filter((t) => t.disc_color !== "purple")
-        if (!colored.length) return ""
-        const pct = (color) => Math.round((100 * colored.filter((t) => t.nearer_color === color).length) / colored.length)
-        return "<p>In task 2, when a red area and a blue area were shown together on a black background, you saw " +
-            "<b>red in front of blue " + pct("red") + "%</b> of the time, and <b>blue in front of red " +
-            pct("blue") + "%</b> of the time.</p>" +
-            "<p>When viewing colours on a flat screen, many people perceive depth between those colours. " +
-            "This is a known effect called <b>chromostereopsis</b>, and is most pronounced when viewing red " +
-            "next to blue.</p>"
-    }
-
-    async function runBlocks() {
+    async function runSize() {
+        drawExamples()
+        await new Promise((resolve) => {
+            show("screen-instructions")
+            document.getElementById("instructions-button").onclick = resolve
+        })
         show("screen-trial")
-        document.getElementById("size-responses").style.display = "flex"
+        document.getElementById("progress-label").textContent = "Task 1"
         for (let block = 1; block <= DESIGN.n_blocks; block++) {
-            const blockTrials = trials.filter((t) => t.block === block)
-            document.getElementById("progress-label").textContent = "Task 1"
-            for (const trial of blockTrials) await runTrial(trial, blockTrials.length)
+            const blockTrials = sizeTrials.filter((t) => t.block === block)
+            for (const trial of blockTrials) await runSizeTrial(trial, blockTrials.length)
             if (block < DESIGN.n_blocks) {
                 document.getElementById("break-text").innerHTML =
-                    "<p>Take a short break. " +
-                    (isTouch ? "<b>Tap the screen</b>" : "Press <b>space</b>") +
-                    " when you are ready to continue.</p>"
-                show("screen-break")
-                await sleep(500) // so that the response to the last trial cannot skip the break
-                await waitForResponse(["Space"])
+                    "<p>Take a short break. Press <span class='key'>space</span> when you are ready to continue.</p>"
+                await showAndContinue("screen-break")
                 show("screen-trial")
             }
         }
-        document.getElementById("size-responses").style.display = "none"
     }
 
-    // --- Task 2: depth task --------------------------------------------------------------------
+    // --- Task D: depth report with a slider -----------------------------------------------------
     // One panel at a time, centred: a disc on its surround. "Which looks nearer, the circle or the
-    // surrounding area?": circle, surround or no difference. No correct answer and no time limit: the stimulus
-    // stays until the response.
+    // surrounding area?", on a continuous slider labelled only at the ends and the middle. No handle
+    // until the participant clicks the track; the answer is then confirmed with Enter (or the button).
     //
     // The panel shown is always the left panel of the usual two-panel stimulus, so the signed
-    // strength gives the disc's colour: positive = red-leaning disc on a blue-leaning surround,
-    // negative = blue-leaning disc on red-leaning, 0 = disc and surround the same purple. The full
-    // stimulus is drawn as usual (so it re-renders from its Seed) and only that panel is copied to the
-    // centre of the canvas.
-    const DEPTH_ANSWERS = { ArrowLeft: "circle", ArrowRight: "surround", ArrowDown: "none" }
+    // strength gives the disc's colour: positive = red disc on a blue surround. The full stimulus is
+    // drawn as usual (so it re-renders from its Seed) and only that panel is copied to the centre.
     const DEPTH_PANEL = "Left"
-
-    // Which colour the answer says is nearer: the disc's colour if the circle is nearer, the
-    // surround's if the surround is. At strength 0 both are the same purple (null).
-    function nearerColor(strength, answer) {
-        if (answer === "none") return "none"
-        if (strength === 0) return null
-        const discRed = strength > 0 // the left panel's disc is red-leaning when strength > 0
-        return (answer === "circle") === discRed ? "red" : "blue"
-    }
 
     // Draw the full stimulus off screen and copy one panel to the centre of `canvas`. Returns the
     // panel's rectangle on `canvas` (for the mask).
@@ -369,6 +334,61 @@ const Experiment = (() => {
         const x = Math.floor((canvas.width - rect.size) / 2)
         ctx.drawImage(offscreen, rect.x, rect.y, rect.size, rect.size, x, rect.y, rect.size, rect.size)
         return { side: side, x: x, y: rect.y, size: rect.size }
+    }
+
+    // Resolves {position (0 = left end, 1 = right end), time, first_click_time, n_clicks}
+    function sliderResponse() {
+        const slider = document.getElementById("depth-slider")
+        const track = document.getElementById("slider-track")
+        const handle = document.getElementById("slider-handle")
+        const confirm = document.getElementById("slider-confirm")
+        handle.style.display = "none"
+        confirm.disabled = true
+        slider.style.display = "block"
+        let position = null
+        let firstClick = null
+        let clicks = 0
+        let dragging = false
+        const place = (event) => {
+            const r = track.getBoundingClientRect()
+            position = Math.min(1, Math.max(0, (event.clientX - r.left) / r.width))
+            handle.style.left = position * 100 + "%"
+            handle.style.display = "block"
+            confirm.disabled = false
+        }
+        return new Promise((resolve) => {
+            function onDown(event) {
+                if (event.button !== 0) return
+                event.preventDefault()
+                clicks++
+                if (firstClick === null) firstClick = performance.now()
+                dragging = true
+                place(event)
+            }
+            const onMove = (event) => dragging && place(event)
+            const onUp = () => (dragging = false)
+            function finish() {
+                if (position === null) return
+                track.removeEventListener("pointerdown", onDown)
+                document.removeEventListener("pointermove", onMove)
+                document.removeEventListener("pointerup", onUp)
+                document.removeEventListener("keydown", onKey)
+                confirm.onclick = null
+                slider.style.display = "none"
+                resolve({ position: position, time: performance.now(), first_click_time: firstClick, n_clicks: clicks })
+            }
+            function onKey(event) {
+                if (keyName(event) === "Enter" && !event.repeat) {
+                    event.preventDefault()
+                    finish()
+                }
+            }
+            track.addEventListener("pointerdown", onDown)
+            document.addEventListener("pointermove", onMove)
+            document.addEventListener("pointerup", onUp)
+            document.addEventListener("keydown", onKey)
+            confirm.onclick = finish
+        })
     }
 
     async function runDepthTrial(trial, total) {
@@ -388,50 +408,78 @@ const Experiment = (() => {
         fixation.style.visibility = "hidden"
         canvas.style.visibility = "visible"
         const onset = await nextPaint()
-        const response = await waitForResponse(Object.keys(DEPTH_ANSWERS))
+        const response = await sliderResponse()
         const maskDuration = await showMask(canvas, params, [rect])
         canvas.style.visibility = "hidden"
         setProgress(trial.trial, total)
 
-        const answer = DEPTH_ANSWERS[response.key]
         const strength = params.Illusion_Strength
-        log.depth_trials.push({
+        const discRed = strength > 0
+        // Left end = "Circle definitely nearer" = +1, right end = "Surround definitely nearer" = -1
+        const circleNearer = 1 - 2 * response.position
+        record("depth", {
             task: "depth",
             order: trial.trial,
             isi: isi,
-            render_time: Math.round(renderTime * 100) / 100,
+            render_time: round(renderTime),
             stimulus_onset: Math.round(onset),
             panel_shown: DEPTH_PANEL, // the panel of the two-panel stimulus shown, centred
-            disc_color: strength > 0 ? "red" : strength < 0 ? "blue" : "purple",
-            response: response.key,
-            depth_answer: answer, // "circle", "surround" or "none" (no difference)
-            nearer_color: nearerColor(strength, answer), // "red", "blue", "none", or null at strength 0
-            response_modality: response.modality,
-            response_x: response.x ?? null,
-            response_y: response.y ?? null,
-            rt: Math.round((response.time - onset) * 100) / 100,
+            disc_color: discRed ? "red" : "blue",
+            slider_position: round(response.position, 4), // 0 = left end, 1 = right end, as clicked
+            circle_nearer: round(circleNearer, 4), // +1 circle definitely nearer, 0 no difference, -1 surround
+            red_nearer: round(discRed ? circleNearer : -circleNearer, 4), // +1 = red definitely nearer
+            n_clicks: response.n_clicks,
+            rt_first_click: round(response.first_click_time - onset),
+            rt: round(response.time - onset),
             mask_duration: maskDuration,
             parameters: params,
         })
-        stage("depth_trial", log.depth_trials[log.depth_trials.length - 1])
         await sleep(200)
     }
 
     async function runDepth() {
-        show("screen-depth-instructions")
-        await new Promise((resolve) => (document.getElementById("depth-button").onclick = resolve))
+        await new Promise((resolve) => {
+            show("screen-depth-instructions")
+            document.getElementById("depth-button").onclick = resolve
+        })
         show("screen-trial")
-        document.getElementById("progress-label").textContent = "Task 2"
-        document.getElementById("depth-responses").style.display = "flex"
+        document.getElementById("progress-label").textContent = "Task 4"
+        document.body.classList.add("show-cursor")
         for (const trial of depthTrials) await runDepthTrial(trial, depthTrials.length)
-        document.getElementById("depth-responses").style.display = "none"
+        document.body.classList.remove("show-cursor")
+    }
+
+    // --- End-screen summaries -------------------------------------------------------------------
+    // Task A accuracy and mean RT, shown on the end screen only: not on the break screens, so that
+    // participants do not change how they judge size to raise their score (the illusion lowers it).
+    function sizeSummary(items) {
+        if (!items.length) return ""
+        const accuracy = items.filter((t) => t.correct).length / items.length
+        const rt = items.reduce((s, t) => s + t.rt, 0) / items.length
+        return "<p>In task 1, your accuracy was <b>" + Math.round(accuracy * 100) +
+            "%</b> and your average response time was <b>" + Math.round(rt) + " ms</b>.</p>"
+    }
+
+    // What the participant saw in task D: the share of trials on which their rating put red or blue
+    // nearer (ratings within NEUTRAL of the middle count as no difference)
+    const NEUTRAL = 0.1
+    function depthSummary(items) {
+        if (!items.length) return ""
+        const pct = (f) => Math.round((100 * items.filter(f).length) / items.length)
+        return "<p>In task 4, when a red area and a blue area were shown together on a black background, you saw " +
+            "<b>red in front of blue " + pct((t) => t.red_nearer > NEUTRAL) + "%</b> of the time, and <b>blue in front of red " +
+            pct((t) => t.red_nearer < -NEUTRAL) + "%</b> of the time.</p>" +
+            "<p>When viewing coloured objects on a flat screen, many people perceive depth between those objects. " +
+            "This is a known effect called <b>chromostereopsis</b>, and is most pronounced when viewing red " +
+            "next to blue.</p>"
     }
 
     // --- Saving to Zenodo, through DataPipe (pipe.jspsych.org) -----------------------------------
     // The experiment ID is bound, on DataPipe, to this project's Zenodo deposit, into which DataPipe
     // files what it is sent. The session goes there in two ways:
-    //   - As it runs: when the trials start, a "frame" record (session, demographics, design), then
-    //     one "trial" record per trial, into a DataPipe session. If the participant leaves before the
+    //   - As it runs: when the tasks start, a "frame" record (session, demographics, calibration,
+    //     design), then one record per trial or setting (`size_trial`, `vernier_trial`,
+    //     `match_trial`, `depth_trial`), into a DataPipe session. If the participant leaves before the
     //     end, DataPipe files what it holds, about 15 minutes later, as `<FILENAME>-<id>.partial.json`:
     //     a bare JSON array of those records.
     //   - At the end: the whole `log` container, exactly as the JSON download, under FILENAME. Sending
@@ -456,7 +504,7 @@ const Experiment = (() => {
 
     let session = null
 
-    // Opened when the trials start rather than on page load, so that someone who only read the
+    // Opened when the tasks start rather than on page load, so that someone who only read the
     // consent form does not hold one of the experiment's concurrent sessions
     function openSession() {
         if (!window.DataPipe) return console.warn("DataPipe client not loaded: data will only be sent at the end")
@@ -466,7 +514,7 @@ const Experiment = (() => {
             console.warn("DataPipe session could not start:", error)
             return
         }
-        stage("frame", { session: Object.assign({}, sessionInfo(false)), demographics: log.demographics, design: log.design })
+        stage("frame", { session: Object.assign({}, sessionInfo(false)), demographics: log.demographics, calibration: log.calibration, design: log.design })
     }
 
     function stage(kind, body) {
@@ -476,6 +524,12 @@ const Experiment = (() => {
         } catch (error) {
             console.warn("DataPipe record failed:", error)
         }
+    }
+
+    // Log one trial or setting of a task ("size", "vernier", "match", "depth") and stage it
+    function record(task, entry) {
+        log[task + "_trials"].push(entry)
+        stage(task + "_trial", entry)
     }
 
     async function save(json) {
@@ -497,7 +551,9 @@ const Experiment = (() => {
         const note = document.getElementById("save-note")
         note.className = result.ok ? "done" : "failed"
         note.textContent = result.ok
-            ? "Your data has been saved. You can now close this page."
+            ? log.session.recruitment
+                ? "Your data has been saved."
+                : "Your data has been saved. You can now close this page."
             : "Your data could not be sent. Please download it with the buttons below and send it to the experimenter."
     }
 
@@ -505,8 +561,6 @@ const Experiment = (() => {
     // With `ended` false (the frame staged at the start), the device info without an end time
     function sessionInfo(ended = true) {
         Object.assign(log.session, {
-            touch_device: hasTouch,
-            input_wording: isTouch ? "touch" : "keyboard",
             canvas_width: canvasSize.width,
             canvas_height: canvasSize.height,
             window_width: window.innerWidth,
@@ -521,16 +575,23 @@ const Experiment = (() => {
         return log.session
     }
 
-    // Flat version: one row per trial of either task (column `task`), session and demographics
-    // repeated, parameters spread out
+    // Flat version: one row per trial or setting of any task (column `task`), session, demographics
+    // and the calibration's main values repeated, parameters spread out
     function flatRows() {
-        return log.trials.concat(log.depth_trials).map((t) => {
-            const row = Object.assign({}, log.session, log.demographics)
+        const cal = log.calibration || {}
+        const calibration = {
+            calibration_px_per_mm: cal.px_per_mm ?? null,
+            calibration_distance_mm: cal.distance_mm ?? null,
+            calibration_arcmin_per_css_px: cal.arcmin_per_css_px ?? null,
+        }
+        const all = log.size_trials.concat(log.vernier_trials, log.match_trials, log.depth_trials)
+        return all.map((t) => {
+            const row = Object.assign({}, log.session, log.demographics, calibration)
             for (const [key, value] of Object.entries(t)) {
                 if (key === "parameters") {
                     for (const [k, v] of Object.entries(value)) row[k] = Array.isArray(v) ? v.join(",") : v
                 } else {
-                    row[key] = value
+                    row[key] = Array.isArray(value) ? value.join(",") : value
                 }
             }
             return row
@@ -561,71 +622,108 @@ const Experiment = (() => {
         URL.revokeObjectURL(a.href)
     }
 
-    function finish() {
+    // End screen. `stopped`, if given, is why the session ended early (logged; e.g. "no_card").
+    function finish(stopped = null) {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
         sessionInfo()
+        if (stopped) log.session.stopped = stopped
+        if (log.session.recruitment) log.session.recruitment.completion = stopped || "completed"
         const json = JSON.stringify(log, null, 2)
         const name = FILENAME.replace(/\.json$/, "") // the downloads carry the deposit's name
-        document.getElementById("end-summary").innerHTML =
-            summary(log.trials) + depthSummary(log.depth_trials)
+        document.getElementById("end-title").textContent = stopped ? "The study has ended" : "Thank you!"
+        document.getElementById("end-summary").innerHTML = stopped === "no_card"
+            ? "<p>This study needs a bank card (or any card of that size) to measure your screen, so it " +
+              "cannot continue without one. Thank you for your interest.</p>"
+            : sizeSummary(log.size_trials) + depthSummary(log.depth_trials)
         document.getElementById("data-preview").value = json
         document.getElementById("download-json").onclick = () => download(name + ".json", json, "application/json")
         document.getElementById("download-csv").onclick = () => download(name + ".csv", toCSV(flatRows()), "text/csv")
         show("screen-end")
         window.CHROMOSTEREOPSIS_DATA = log // also reachable from the console
-        save(json)
+        save(json).then(() => showRecruitmentReturn(stopped))
     }
 
     // --- Flow -----------------------------------------------------------------------------------
-    function start() {
-        applyInputWording()
-        document.getElementById("consent-form").onsubmit = (event) => {
-            event.preventDefault()
-            log.session.consent_time = new Date().toISOString()
-            document.documentElement.requestFullscreen?.().catch(() => {}) // needs a user gesture
-            show("screen-demographics")
-        }
+    async function start() {
+        document.getElementById("n-trials").textContent = DESIGN.n_total
+        document.getElementById("n-tasks").textContent = DEPTH_DESIGN.enabled ? "four" : "three"
         document.querySelectorAll("input[name=glasses]").forEach((input) => (input.onchange = toggleCorrectionDetails))
-        document.getElementById("demographics-form").onsubmit = (event) => {
-            event.preventDefault()
-            log.demographics = readDemographics()
-            applyInputWording(log.demographics.device)
-            drawExamples()
-            show("screen-instructions")
-        }
-        const begin = async () => {
-            fitCanvas()
-            trials = makeTrials(DESIGN, canvasSize.width, canvasSize.height)
-            // Test runs only: `?size=`, `?gap=`, `?density=` or `?equiluminant=` override task 2's
-            // stimulus, for trying settings by eye (e.g. index.html?task=2&size=1.2&gap=0). A varied
-            // factor (e.g. size) is then held at that one value, so there are fewer trials.
-            if (isTest) {
-                for (const key of ["size", "gap", "density", "equiluminant"]) {
-                    if (!urlParams.has(key)) continue
-                    const raw = urlParams.get(key)
-                    const value = raw === "true" ? true : raw === "false" ? false : Number(raw)
-                    if (DEPTH_DESIGN.factors[key]) DEPTH_DESIGN.factors[key] = [value]
-                    else DEPTH_DESIGN.fixed[key] = value
+
+        await deviceCheck()
+
+        if (startTask === "A" && !urlParams.has("task")) {
+            await new Promise((resolve) => {
+                show("screen-consent")
+                document.getElementById("consent-form").onsubmit = (event) => {
+                    event.preventDefault()
+                    log.session.consent_time = new Date().toISOString()
+                    document.documentElement.requestFullscreen?.().catch(() => {}) // needs a user gesture
+                    resolve()
                 }
+            })
+            await new Promise((resolve) => {
+                show("screen-demographics")
+                document.getElementById("demographics-form").onsubmit = (event) => {
+                    event.preventDefault()
+                    log.demographics = readDemographics()
+                    resolve()
+                }
+            })
+        } else {
+            document.documentElement.requestFullscreen?.().catch(() => {}) // may be refused without a click
+        }
+
+        // Calibration: before task A, as in the plan; only needed for B and C (D and A only log it)
+        if (!skipCalibration) {
+            await new Promise((resolve) => {
+                show("screen-calibration-intro")
+                document.getElementById("calibration-button").onclick = resolve
+            })
+        }
+        log.calibration = await Calibration.run(show, skipCalibration)
+        if (log.calibration === null) return finish("no_card")
+
+        fitCanvas()
+        sizeTrials = makeTrials(DESIGN, canvasSize.width, canvasSize.height)
+        // Test runs only: `?size=`, `?gap=`, `?density=` or `?equiluminant=` override task D's
+        // stimulus, for trying settings by eye (e.g. index.html?task=D&size=1.2&gap=0). A varied
+        // factor (e.g. size) is then held at that one value, so there are fewer trials.
+        if (isTest) {
+            for (const key of ["size", "gap", "density", "equiluminant"]) {
+                if (!urlParams.has(key)) continue
+                const raw = urlParams.get(key)
+                const value = raw === "true" ? true : raw === "false" ? false : Number(raw)
+                if (DEPTH_DESIGN.factors[key]) DEPTH_DESIGN.factors[key] = [value]
+                else DEPTH_DESIGN.fixed[key] = value
             }
-            depthTrials = makeDepthTrials(DEPTH_DESIGN, DESIGN, canvasSize.width, canvasSize.height)
-            log.design = { n_sets: DESIGN.n_sets, n_per_set: DESIGN.n_per_set, n_total: DESIGN.n_total,
+        }
+        depthTrials = DEPTH_DESIGN.enabled ? makeDepthTrials(DEPTH_DESIGN, DESIGN, canvasSize.width, canvasSize.height) : []
+        log.design = {
+            size: { n_sets: DESIGN.n_sets, n_per_set: DESIGN.n_per_set, n_total: DESIGN.n_total,
                 n_blocks: DESIGN.n_blocks, difference: DESIGN.difference,
                 illusion_strength: DESIGN.illusion_strength, factors: DESIGN.factors, fixed: DESIGN.fixed,
-                fixation_duration: DESIGN.fixation_duration, mask: DESIGN.mask,
-                depth: Object.assign({ n_total: depthTrials.length }, DEPTH_DESIGN) }
-            openSession()
-            if (startTask === 1) await runBlocks()
-            await runDepth()
-            finish()
+                fixation_duration: DESIGN.fixation_duration, mask: DESIGN.mask },
+            calibration: CALIBRATION_DESIGN,
+            vernier: VERNIER_DESIGN,
+            match: MATCH_DESIGN,
+            depth: Object.assign({ n_total: depthTrials.length }, DEPTH_DESIGN),
         }
-        document.getElementById("instructions-button").onclick = begin
-        document.getElementById("n-trials").textContent = DESIGN.n_total
-        if (startTask === 2) begin()
-        else show("screen-consent")
+        openSession()
+
+        if (runs("A")) await runSize()
+        if (runs("B")) {
+            await showAndContinue("screen-vernier-instructions")
+            await Vernier.run(show, (entry) => record("vernier", entry))
+        }
+        if (runs("C")) {
+            await showAndContinue("screen-match-instructions")
+            await Match.run(show, (entry) => record("match", entry))
+        }
+        if (runs("D")) await runDepth()
+        finish()
     }
 
-    return { start, log, get isTouch() { return isTouch }, get trials() { return trials }, get depthTrials() { return depthTrials } }
+    return { start, log, get sizeTrials() { return sizeTrials }, get depthTrials() { return depthTrials } }
 })()
 
 document.addEventListener("DOMContentLoaded", Experiment.start)

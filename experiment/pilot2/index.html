@@ -2,15 +2,21 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Chromostereopsis - Illusion Game pilot 2</title>
         <!-- DataPipe's client (datapipe-client 0.2.0), vendored rather than fetched from unpkg so
              that the code participants run is the code that was checked. The only file here that
              is not ours; see README.md > Saving. -->
         <script src="vendor/datapipe-client.js"></script>
         <script src="stimulus.js"></script>
-        <script src="task1_size/design.js"></script>
-        <script src="task2_depth/design.js"></script>
+        <script src="common.js"></script>
+        <script src="calibration/calibration.js"></script>
+        <script src="taskA_size/design.js"></script>
+        <script src="taskB_vernier/design.js"></script>
+        <script src="taskB_vernier/vernier.js"></script>
+        <script src="taskC_match/design.js"></script>
+        <script src="taskC_match/match.js"></script>
+        <script src="taskD_depth/design.js"></script>
         <script src="experiment.js"></script>
         <style>
             /* Black surround throughout: background luminance modulates the illusion, and switching
@@ -38,21 +44,18 @@
                 max-width: 640px;
                 width: 100%;
             }
-            /* Touch: no text selection, no scroll/zoom gestures on the task screens */
+            /* Task screens: no text selection, no cursor (except on task D's slider) */
             #screen-trial,
-            #screen-break {
-                touch-action: none;
+            #screen-break,
+            #screen-blindspot,
+            #screen-vernier,
+            #screen-match {
                 -webkit-user-select: none;
                 user-select: none;
-                -webkit-tap-highlight-color: transparent;
+                cursor: none;
             }
-            @media (max-width: 600px) {
-                body {
-                    font-size: 16px;
-                }
-                h1 {
-                    font-size: 22px;
-                }
+            body.show-cursor #screen-trial {
+                cursor: default;
             }
             h1 {
                 font-weight: 600;
@@ -91,9 +94,6 @@
                 min-width: 220px;
                 max-width: 100%;
                 box-sizing: border-box;
-            }
-            button {
-                min-height: 44px; /* comfortable tap target */
             }
             /* Form card and chip-style choices */
             .card {
@@ -207,12 +207,6 @@
             button.primary:hover {
                 background: #fff;
             }
-            @media (max-width: 600px) {
-                .card {
-                    padding: 22px 18px 18px;
-                    border-radius: 14px;
-                }
-            }
             .key {
                 display: inline-block;
                 padding: 0 8px;
@@ -235,26 +229,142 @@
                 visibility: hidden;
                 image-rendering: pixelated; /* keep dither cells crisp if the browser ever scales it */
             }
-            /* Answer buttons: dim, below the stimulus, each shown only during its task. A reminder of
-               which key means what, and clickable. Task 2 needs them on touch screens (three
-               answers); in task 1 a tap anywhere on a half of the screen works as well. */
-            #size-responses,
-            #depth-responses {
+            /* Task D slider: below the stimulus. No handle until the track is clicked; labels only at
+               the ends and the middle */
+            #depth-slider {
                 display: none;
                 position: absolute;
-                bottom: 48px;
+                bottom: 40px;
                 left: 50%;
                 transform: translateX(-50%);
-                gap: 12px;
+                width: min(720px, 80vw);
+                text-align: center;
             }
-            #size-responses button,
-            #depth-responses button {
-                margin: 0;
+            #slider-track {
+                position: relative;
+                height: 36px;
+                cursor: pointer;
+            }
+            #slider-track::before {
+                content: "";
+                position: absolute;
+                left: 0;
+                right: 0;
+                top: 16px;
+                height: 4px;
+                background: #555;
+                border-radius: 2px;
+            }
+            #slider-track .tick {
+                position: absolute;
+                top: 8px;
+                width: 2px;
+                height: 20px;
+                margin-left: -1px;
+                background: #777;
+            }
+            #slider-handle {
+                display: none;
+                position: absolute;
+                top: 6px;
+                width: 24px;
+                height: 24px;
+                margin-left: -12px;
+                border-radius: 50%;
+                background: #ddd;
+            }
+            #slider-labels {
+                display: flex;
+                justify-content: space-between;
+                color: #aaa;
+                font-size: 15px;
+            }
+            #slider-labels span {
+                width: 33%;
+            }
+            #slider-labels span:first-child {
+                text-align: left;
+            }
+            #slider-labels span:last-child {
+                text-align: right;
+            }
+            #slider-confirm {
+                margin-top: 10px;
                 background: #111;
                 border-color: #444;
-                color: #999;
+                color: #aaa;
                 font-size: 15px;
-                white-space: nowrap;
+            }
+            #slider-confirm:disabled {
+                opacity: 0.3;
+                cursor: default;
+            }
+            /* Calibration */
+            #card-rect {
+                margin: 24px auto;
+                background: #c8c8c8;
+                box-sizing: border-box;
+            }
+            #screen-blindspot {
+                position: relative;
+                justify-content: flex-start;
+            }
+            #bs-square,
+            #bs-dot {
+                position: absolute;
+                top: 50%;
+                transform: translateY(-50%);
+            }
+            #bs-square {
+                background: #ddd;
+            }
+            #bs-dot {
+                display: none;
+                border-radius: 50%;
+                background: #e33;
+            }
+            /* Tasks B and C: a full-window canvas (device pixels), with prompts over it */
+            #screen-vernier,
+            #screen-match {
+                position: relative;
+                padding: 0;
+            }
+            #vernier-canvas,
+            #match-canvas {
+                position: absolute;
+                left: 0;
+                top: 0;
+                visibility: hidden;
+            }
+            #vernier-prompt,
+            #match-prompt {
+                position: relative;
+                max-width: 640px;
+                text-align: center;
+                color: #eee;
+            }
+            /* White with transparency, so they stay readable on black and on magenta */
+            #vernier-progress,
+            #match-progress {
+                position: absolute;
+                bottom: 12px;
+                left: 0;
+                right: 0;
+                text-align: center;
+                color: rgba(255, 255, 255, 0.55);
+                font-size: 14px;
+            }
+            /* Key reminder at the top while adjusting */
+            #vernier-hint,
+            #match-hint {
+                display: none;
+                position: absolute;
+                top: 24px;
+                left: 0;
+                right: 0;
+                text-align: center;
+                color: rgba(255, 255, 255, 0.75);
+                font-size: 16px;
             }
             /* Progress bar: thin and dim, at the bottom edge, so it adds little light to the display */
             #progress {
@@ -326,6 +436,15 @@
             label.inline input {
                 margin-right: 8px;
             }
+            a.button {
+                display: inline-block;
+                padding: 10px 24px;
+                border-radius: 6px;
+                background: #eee;
+                color: #000;
+                font-weight: 600;
+                text-decoration: none;
+            }
             #save-note {
                 color: #aaa;
             }
@@ -346,6 +465,13 @@
     </head>
 
     <body>
+        <!-- Device check: only shown if the device or window does not fit -->
+        <section id="screen-gate" class="screen">
+            <div class="text" style="text-align: center">
+                <div id="gate-text"></div>
+            </div>
+        </section>
+
         <!-- Consent (placeholder content) -->
         <section id="screen-consent" class="screen">
             <form id="consent-form" class="text">
@@ -361,10 +487,14 @@
                     are at least 18 years old, and that you agree to take part.
                 </p>
                 <label class="inline"><input type="checkbox" name="consent" required /> I have read the information above and I consent to take part.</label>
-                <p>
-                    The tasks work with a <b>keyboard</b> (arrow keys) or a <b>touch screen</b>. The next
-                    button will switch to full screen.
-                </p>
+                <p>Before you start:</p>
+                <ul>
+                    <li>Have a <b>bank card</b> (or any card of the same size) to hand: it is used to measure your screen.</li>
+                    <li>Sit comfortably at about <b>arm's length</b> from your screen and try your best to <b>keep that position</b> throughout.</li>
+                    <li>Set your browser zoom to <b>100%</b> (<span class="key">Ctrl</span>/<span class="key">&#8984;</span> + <span class="key">0</span>).</li>
+                    <li>Keep the <b>room lights on</b>.</li>
+                </ul>
+                <p>The next button will switch to full screen.</p>
                 <p><button type="submit">Continue</button></p>
             </form>
         </section>
@@ -424,18 +554,7 @@
                 <div class="chips">
                     <label class="chip"><input type="radio" name="device" value="laptop" required /><span>Laptop</span></label>
                     <label class="chip"><input type="radio" name="device" value="desktop" /><span>Desktop</span></label>
-                    <label class="chip"><input type="radio" name="device" value="tablet" /><span>Tablet</span></label>
-                    <label class="chip"><input type="radio" name="device" value="phone" /><span>Phone</span></label>
                     <label class="chip"><input type="radio" name="device" value="other" /><span>Other</span></label>
-                </div>
-            </div>
-
-            <div class="field">
-                <span class="field-label">How far is your face from the screen?</span>
-                <div class="chips">
-                    <label class="chip"><input type="radio" name="viewing_distance" value="lt40" required /><span>Under 40 cm</span></label>
-                    <label class="chip"><input type="radio" name="viewing_distance" value="40to70" /><span>40 to 70 cm</span></label>
-                    <label class="chip"><input type="radio" name="viewing_distance" value="gt70" /><span>Over 70 cm</span></label>
                 </div>
             </div>
 
@@ -452,69 +571,132 @@
             </form>
         </section>
 
-        <!-- Instructions -->
+        <!-- Calibration -->
+        <section id="screen-calibration-intro" class="screen">
+            <div class="text">
+                <h1>Measuring your screen</h1>
+                <p>
+                    First, two short steps (this will take about a minute) to measure the size of your
+                    screen and how far you sit from it.
+                </p>
+                <p>
+                    Sit comfortably at about <b>arm's length</b> from your screen and try your best to
+                    <b>keep that position</b> throughout.
+                </p>
+                <button id="calibration-button">Continue</button>
+            </div>
+        </section>
+
+        <section id="screen-card" class="screen">
+            <div class="text" style="text-align: center">
+                <h1>Step 1: screen size</h1>
+                <p>
+                    Hold a <b>bank card</b> (or any card of that size, e.g. a driving licence) flat
+                    against the screen, over the grey rectangle, its left edge on the rectangle's left
+                    edge.
+                </p>
+                <p>
+                    Use <span class="key">&larr;</span> and <span class="key">&rarr;</span> until the
+                    rectangle is <b>exactly as wide as the card</b> (hold <span class="key">Shift</span>
+                    for bigger steps). Then press <span class="key">Enter</span>.
+                </p>
+            </div>
+            <p id="card-note" class="text" style="display: none; color: #fc6; text-align: center"></p>
+            <div id="card-rect"></div>
+            <button id="no-card">I don't have a card (this will end the study)</button>
+        </section>
+
+        <section id="screen-blindspot-instructions" class="screen">
+            <div class="text">
+                <h1>Step 2: viewing distance</h1>
+                <p id="bs-retry-note" style="display: none; color: #fc6">
+                    That did not quite work, so let's do it once more. The two common mistakes are
+                    looking at the dot instead of the square, and closing the left eye instead of the
+                    right one.
+                </p>
+                <p>Sit as you will for the rest of the study.</p>
+                <p>
+                    <b>Close your RIGHT eye</b> (or cover it with your hand): you only use your
+                    <b>left eye</b> for this step.
+                </p>
+                <p>
+                    Keep your left eye <b>fixed on the white square</b> on the right of the screen the
+                    whole time. A red dot will start next to it and move slowly to the left. <b>Don't
+                    focus on the red dot</b>, but it will be visible in your peripheral vision.
+                </p>
+                <p>
+                    At some point the red dot will suddenly <b>disappear</b> from your peripheral vision.
+                    Press <span class="key">space</span> (or click) <b>as soon as it disappears</b>.
+                    If you follow the dot with your eye, it will not disappear.
+                </p>
+                <p>This is done 5 times. Press <span class="key">space</span> to start.</p>
+            </div>
+        </section>
+
+        <section id="screen-blindspot" class="screen">
+            <div id="bs-prompt" class="text" style="text-align: center; margin-top: 8vh"></div>
+            <div id="bs-square"></div>
+            <div id="bs-dot"></div>
+        </section>
+
+        <!-- Task A (task 1 for participants): instructions -->
         <section id="screen-instructions" class="screen">
             <div class="text">
                 <h1>Task 1</h1>
                 <p>
-                    There are <b>two tasks</b>. Task 1 is the main task. Task 2 is short and will be
-                    explained after task 1 is completed.
+                    There are <b><span id="n-tasks">four</span> tasks</b>. Each will be explained before
+                    it starts.
                 </p>
                 <p>
-                    For task 1, on each trial you will see <b>two coloured circles</b>, one on the left and one on
-                    the right. Your task is to decide <b>which circle is the largest</b>.
+                    In task 1, on each trial you will see <b>two coloured circles</b>. Your task is to decide <b>which circle is the largest</b>.
                 </p>
-                <p class="kb-only">
+                <p>
                     Press <span class="key">&larr;</span> if the <b>left</b> circle is larger, and
                     <span class="key">&rarr;</span> if the <b>right</b> circle is larger.
-                </p>
-                <p class="touch-only">
-                    <b>Tap the left half</b> of the screen if the <b>left</b> circle is larger, and
-                    <b>tap the right half</b> if the <b>right</b> circle is larger.
                 </p>
                 <div class="examples">
                     <figure>
                         <canvas id="example-left" width="280" height="210"></canvas>
                         <figcaption>
                             The <b>left</b> circle is larger:<br />
-                            <span class="kb-only">press <span class="key pulse">&larr;</span></span>
-                            <span class="touch-only">tap the <span class="key pulse">left half</span></span>
+                            press <span class="key pulse">&larr;</span>
                         </figcaption>
                     </figure>
                     <figure>
                         <canvas id="example-right" width="280" height="210"></canvas>
                         <figcaption>
                             The <b>right</b> circle is larger:<br />
-                            <span class="kb-only">press <span class="key pulse">&rarr;</span></span>
-                            <span class="touch-only">tap the <span class="key pulse">right half</span></span>
+                            press <span class="key pulse">&rarr;</span>
                         </figcaption>
                     </figure>
                 </div>
                 <p>
                     This is a reaction time task: answer <b>as fast as you can</b> while staying
-                    accurate. The differences will usually be much smaller than in these examples; go
-                    with your first impression rather than scrutinising the circles.
+                    accurate. Go with your initial impression.
                 </p>
                 <p>
-                    There are <span id="n-trials"></span> trials, with a few short breaks along the way. Keep both eyes open and stay in full screen.
-                    <span class="touch-only">On a phone, hold it in <b>landscape</b> for a larger display.</span>
+                    There are <span id="n-trials"></span> trials, with a few short breaks along the way.
+                    Keep both eyes open and stay in full screen.
                 </p>
                 <button id="instructions-button">Begin</button>
             </div>
         </section>
 
-        <!-- Trials -->
+        <!-- Trials of tasks A and D -->
         <section id="screen-trial" class="screen">
             <div id="fixation">+</div>
             <canvas id="stimulus" width="800" height="600"></canvas>
-            <div id="depth-responses">
-                <button data-key="ArrowLeft"><span class="kb-only">&larr; </span>Circle nearer</button>
-                <button data-key="ArrowDown"><span class="kb-only">&darr; </span>No difference</button>
-                <button data-key="ArrowRight"><span class="kb-only">&rarr; </span>Surround nearer</button>
-            </div>
-            <div id="size-responses">
-                <button data-key="ArrowLeft"><span class="kb-only">&larr; </span>Left larger</button>
-                <button data-key="ArrowRight">Right larger<span class="kb-only"> &rarr;</span></button>
+            <div id="depth-slider">
+                <div id="slider-track">
+                    <div class="tick" style="left: 0"></div>
+                    <div class="tick" style="left: 50%"></div>
+                    <div class="tick" style="left: 100%"></div>
+                    <div id="slider-handle"></div>
+                </div>
+                <div id="slider-labels">
+                    <span>Circle definitely nearer</span><span style="text-align: center">No difference</span><span>Surround definitely nearer</span>
+                </div>
+                <button id="slider-confirm" disabled>Confirm (Enter)</button>
             </div>
             <div id="progress">
                 <div id="progress-bar"><div id="progress-fill"></div></div>
@@ -527,35 +709,99 @@
             <div id="break-text" class="text"></div>
         </section>
 
-        <!-- Task 2: depth task instructions -->
-        <section id="screen-depth-instructions" class="screen">
+        <!-- Task B (task 2 for participants) -->
+        <section id="screen-vernier-instructions" class="screen">
             <div class="text">
                 <h1>Task 2</h1>
-                <p>Well done! This last task is short: it takes about 5 minutes.</p>
+                <p>Well done! The next tasks are much shorter.</p>
                 <p>
-                    You will see <b>one circle at a time</b>, with a <b>surrounding area</b> of another
-                    colour. Tell us <b>which looks nearer to you: the circle or the surrounding
-                    area</b>. There is no right answer, and some people see no difference.
+                    You will see two thin bars, a <b>red</b> one and a <b>blue</b> one, one above the
+                    other. Move the lower bar with <span class="key">&larr;</span> and
+                    <span class="key">&rarr;</span> until the two bars <b>appear in line with each other</b>. Hold <span class="key">Shift</span> for
+                    bigger steps. Press <span class="key">Enter</span> when they are lined up.
                 </p>
-                <p class="kb-only">
-                    <span class="key">&larr;</span> circle nearer, <span class="key">&rarr;</span>
-                    surrounding area nearer, <span class="key">&darr;</span> no difference.
+                <p>
+                    Each time, you will be asked to <b>cover one eye</b> with your hand (gently, keeping
+                    it open behind your hand). Keep it covered until you press Enter. Afterwards you
+                    will be asked which eye you covered.
                 </p>
-                <p class="touch-only">
-                    Tap <b>Circle nearer</b>, <b>Surround nearer</b> or <b>No difference</b> at the
-                    bottom of the screen.
+                <p>
+                    Take your time: precision matters more than speed here. Halfway through, the
+                    background changes colour.
+                </p>
+                <p>Press <span class="key">space</span> to start.</p>
+            </div>
+        </section>
+
+        <section id="screen-vernier" class="screen">
+            <canvas id="vernier-canvas"></canvas>
+            <div id="vernier-prompt"></div>
+            <div id="vernier-hint">
+                <span class="key">&larr;</span> <span class="key">&rarr;</span> move the lower bar
+                (hold <span class="key">Shift</span> for bigger steps) &nbsp;&middot;&nbsp;
+                <span class="key">Enter</span> when the bars are lined up
+            </div>
+            <div id="vernier-progress"></div>
+        </section>
+
+        <!-- Task C (task 3 for participants) -->
+        <section id="screen-match-instructions" class="screen">
+            <div class="text">
+                <h1>Task 3</h1>
+                <p>
+                    Well done! Now for task 3, you will see two circles, a <b>red</b> one and a <b>blue</b> one. Use
+                    <span class="key">&uarr;</span> and <span class="key">&darr;</span> to make one of
+                    them larger or smaller until both circles look <b>the same size</b>. Hold
+                    <span class="key">Shift</span> for bigger steps. Press
+                    <span class="key">Enter</span> when they look the same.
+                </p>
+                <p>
+                    First you will be asked to have <b>both eyes open</b>, then to have <b>one eye
+                    covered</b> by your hand. Take your time.
+                </p>
+                <p>Press <span class="key">space</span> to start.</p>
+            </div>
+        </section>
+
+        <section id="screen-match" class="screen">
+            <canvas id="match-canvas"></canvas>
+            <div id="match-prompt"></div>
+            <div id="match-hint">
+                <span class="key">&uarr;</span> larger &nbsp; <span class="key">&darr;</span> smaller
+                (hold <span class="key">Shift</span> for bigger steps) &nbsp;&middot;&nbsp;
+                <span class="key">Enter</span> when both circles look the same size
+            </div>
+            <div id="match-progress"></div>
+        </section>
+
+        <!-- Task D (task 4 for participants): instructions -->
+        <section id="screen-depth-instructions" class="screen">
+            <div class="text">
+                <h1>Task 4</h1>
+                <p>Well done! The last task is short, it takes about 3 minutes.</p>
+                <p>
+                    You will see one circle at a time, with a surrounding area of another
+                    colour. Consider <b>which looks nearer to you: the circle or the surrounding
+                    area</b>, and how clearly. There is no right answer, and some people see no
+                    difference.
+                </p>
+                <p>
+                    <b>Click</b> on the scale below the circle, anywhere from "Circle definitely nearer"
+                    through "No difference" to "Surround definitely nearer". You can click again or drag
+                    to change it. Then press <span class="key">Enter</span>.
                 </p>
                 <p>Keep both eyes open.</p>
-                <button id="depth-button">Begin task 2</button>
+                <button id="depth-button">Begin task 4</button>
             </div>
         </section>
 
         <!-- End -->
         <section id="screen-end" class="screen">
             <div class="text" style="text-align: center">
-                <h1>Thank you!</h1>
+                <h1 id="end-title">Thank you!</h1>
                 <div id="end-summary"></div>
                 <p id="save-note">Saving your data...</p>
+                <div id="recruitment-return" style="display: none"></div>
                 <p>
                     <button id="download-csv">Download data (CSV)</button>
                     <button id="download-json">Download data (JSON)</button>

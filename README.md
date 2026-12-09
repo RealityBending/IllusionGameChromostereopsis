@@ -27,7 +27,7 @@ two; viability concerns the task as a measurement, not the mechanism. Details:
 | Pilot | Task | Status |
 | ----- | ---- | ------ |
 | 1 | [experiment/pilot1/](https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilot1/) | Done, n = 15. [Write-up](analysis/pilot1/pilot_analysis.pdf). Frozen (git tag `pilot1`). |
-| 2 | [experiment/pilot2/](experiment/pilot2/) | In design, not yet online. [Changes from pilot 1](experiment/pilot2/README.md). |
+| 2 | [experiment/pilot2/](experiment/pilot2/) | In design, not yet online. Desktop only: calibration, then tasks A (size), B (vernier), C (size matching), D (depth, optional). [Plan and predictions](experiment/pilot2/README.md). |
 
 Add `?test` to a URL to try it without counting as data.
 
@@ -38,15 +38,15 @@ Add `?test` to a URL to try it without counting as data.
 | `difference` | 0.025 to 0.5 (5 levels) | 0.01 to 0.5 (6 levels) |
 | `illusion_strength` | -1 to 1 in 0.5 steps (5) | -1 to 1 in thirds (7) |
 | `equiluminant` | false, true | true |
-| `gap` | 0, 0.02, 0.06 | 0.01 |
+| `gap` | 0, 0.02, 0.06 | 0.03 |
 | `size` | 0.25, 0.5, 0.75 | 0.5 (depth task: 0.5, 1) |
 | `dither_size` | 2, 4, 8 | 4 |
 | `size_panel` | fill, "match" | fill |
-| `density` | 0.5, 0.75, 1 | 0.1, 0.5, 1, crossed with `outline`: 0.1 only with it, 1 only without (provisional; depth task: 1) |
-| `outline` | n/a | 0, 0.01 (as wide as the gap), crossed with `density` (provisional; depth task: none) |
+| `density` | 0.5, 0.75, 1 | 0.5, 0.75, 1 (depth task: 1) |
 | Left/right larger | balanced within each strength level | also within each difference size |
-| Trials | 10 sets of 25 = 250 | 6 sets of 42 = 252 |
-| Depth task | none | 24 trials after the size task, one disc at a time: "circle or surrounding area nearer?" |
+| Trials | 10 sets of 25 = 250 | 4 sets of 42 = 168 |
+| Other tasks | none | Calibration (card + blind spot); B, monocular vernier alignment on black and magenta (16 settings); C, red/blue disc size matching, both eyes then one (8 + 8); D, depth slider, one disc at a time (24, optional) |
+| Device | any, keyboard or touch | desktop or laptop, keyboard only |
 
 What each parameter does: [`AGENTS.md`](AGENTS.md#the-parameters). More on each pilot's changes:
 its `experiment/pilotN/README.md`.
@@ -55,7 +55,8 @@ its `experiment/pilotN/README.md`.
 
 ```
 experiment/pilotN/   the task (HTML/JS), frozen once run; its README covers design, data, saving
-                     (pilot 2: one subfolder and README per task, task1_size/ and task2_depth/)
+                     (pilot 2: one subfolder and README per task: calibration/, taskA_size/,
+                     taskB_vernier/, taskC_match/, taskD_depth/)
 data/pilotN/manual/  sessions downloaded from the end screen, if any
 data/pilotN/raw/     sessions from Zenodo (git-ignored): python data/download.py --pilot N
 analysis/pilotN/     analysis.qmd (R)

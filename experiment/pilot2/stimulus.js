@@ -8,9 +8,9 @@
 // two panels are identical. `difference` is the objective area difference between the two discs
 // (positive = left larger), defined as in Pyllusion's Delboeuf.
 //
-// Pilot 2 adds one option not in Pyllusion: `outline`, a solid coloured outline in the disc's own colour at its
+// One option not in Pyllusion: `outline`, a solid coloured outline in the disc's own colour at its
 // edge (width in the same units as `gap`, 0 = none, i.e. Pyllusion's behaviour), so the disc keeps a
-// crisp edge at low density.
+// crisp edge at low density. Pilot 2 keeps it at 0 (saved for a later pilot); it is still logged.
 //
 // Geometry uses Pyllusion's grid units: sizes are a proportion of the canvas height (2 = full height),
 // positions run from -1 to 1 across the width.
@@ -379,5 +379,5 @@ const Chromostereopsis = (() => {
         return params
     }
 
-    return { DEFAULTS, parameters, draw, panelRects, parseColor, relativeLuminance, mixColors, sizePanelAreaMatched }
+    return { DEFAULTS, parameters, draw, panelRects, parseColor, relativeLuminance, mixColors, srgbToLinear, linearToSrgb, sizePanelAreaMatched }
 })()

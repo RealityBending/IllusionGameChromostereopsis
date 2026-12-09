@@ -53,7 +53,7 @@ measurement, not the mechanism behind it.
 | Where | What |
 | ----- | ---- |
 | `Pyllusion/pyllusion/Chromostereopsis/` | The stimulus. `Chromostereopsis.py` holds the literature review, the mechanisms, the candidate design and the open questions; `chromostereopsis_parameters.py` computes the parameter dictionary; `chromostereopsis_image.py` renders it. Still a **prototype**, not in the public API. |
-| `experiment/pilotN/` (this repo) | One pilot's experiment: dependency-free HTML/JS, `stimulus.js` being a port of the Pyllusion parameter and image functions (so a trial can be re-rendered from its recorded `Seed`). `design.js` holds `DESIGN` and builds the trial list (from pilot 2, one folder per task of the session: `task1_size/design.js`, `task2_depth/design.js`). See its `README.md`. Served by GitHub Pages at `https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilotN/`, so anything pushed to `main` is live; `experiment/index.html` is only a landing page linking to the pilots. |
+| `experiment/pilotN/` (this repo) | One pilot's experiment: dependency-free HTML/JS, `stimulus.js` being a port of the Pyllusion parameter and image functions (so a trial can be re-rendered from its recorded `Seed`). `design.js` holds `DESIGN` and builds the trial list (from pilot 2, one folder per task of the session: `calibration/`, `taskA_size/`, `taskB_vernier/`, `taskC_match/`, `taskD_depth/`, with shared helpers in `common.js`). See its `README.md`. Served by GitHub Pages at `https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilotN/`, so anything pushed to `main` is live; `experiment/index.html` is only a landing page linking to the pilots. |
 | this repo | The data (`data/pilotN/`) and the analysis (`analysis/pilotN/`). |
 
 ### One folder per pilot
@@ -75,8 +75,10 @@ blue disc on red — so they differ *only* in which colour is figure and which i
 The participant reports **which disc is larger**, with the arrow keys, as fast as possible.
 The illusion is measured **objectively** in this task: it shows up as an asymmetry of error rates
 (and RTs) between the two signs of `illusion_strength`, i.e. between the red disc being on the left
-and on the right. Pilot 1 collected no depth report. From pilot 2, a short **depth task** follows
-the size task in the same session (see **Measuring perceived depth**).
+and on the right. Pilot 1 collected no depth report. Pilot 2 (desktop only) adds a visual-angle calibration and
+three tasks: B, monocular vernier alignment (each participant's optically predicted depth
+direction, which ties a size bias to chromostereopsis); C, red/blue size matching on plain discs, both
+eyes then one (a check on A's bias, and its stereo part); D, an optional subjective depth slider (compared mainly with B). See `experiment/pilot2/README.md`.
 
 ## The parameters
 
@@ -106,7 +108,7 @@ the size task in the same session (see **Measuring perceived depth**).
 ### The stimulus factors screened
 
 The table below is **pilot 1's** design, which screened all six factors. Pilot 2 fixes all of them
-but `density`, and crosses that with a new `outline` (below). Each pilot's levels:
+but `density` (0.5, 0.75, 1), with `gap` at 0.03. Each pilot's levels:
 `experiment/pilotN/README.md`, compared side by side in `README.md`.
 
 These are the "which conditions, if any, make it work" factors, each taken from something
@@ -121,7 +123,7 @@ monotonic effect can be distinguished from a non-monotonic one.
 | ------ | ------ | --------------- |
 | `size` | 0.25, 0.5, 0.75 | Disc diameter, in Pyllusion grid units (sizes scale with the image height, `2` spanning it fully — so `0.25` is a 75 px disc on the default 800x600). Larger, centrally viewed patches are reported stronger; 0.25 is only the Delboeuf-matching default. |
 | `size_panel` | `null` (fill), `"match"` | How much surround there is. `null` = each panel fills its half, so the surround acts as the stimulus background and the two panels touch at the midline; `"match"` = the side at which disc and surround areas are equal (~1.36x the disc diameter), the only setting that removes the panel brightness imbalance *geometrically*. Logged as `Size_Panel_Mode`. |
-| `gap` | 0, 0.02, 0.06 | Width of the bare black annulus between disc and surround. A thin contrasting border is reported to be able to *flip* perceived depth order; `gap = 0` gives a bare red-blue edge at the disc, which screens may show with a purple seam (pilot 2 uses 0.01). |
+| `gap` | 0, 0.02, 0.06 | Width of the bare black annulus between disc and surround. A thin contrasting border is reported to be able to *flip* perceived depth order; `gap = 0` gives a bare red-blue edge at the disc, which screens may show with a purple seam (pilot 2 uses 0.03, so the disc has an edge even at strength 0). |
 | `density` | 0.5, 0.75, 1 | Proportion of dither cells that are coloured. 1 is a solid fill, i.e. the control for the pixel-art claim. Also a second, independent luminance knob: it scales a region's mean luminance without touching its pixel colours. |
 | `dither_size` | 2, 4, 8 | Dither cell side, **in pixels**. Chunky dither is anecdotally reported to strengthen the effect. Because it is a pixel quantity it does not scale with the image or the panel — `Dither_Cells_Across` is the scale-invariant number to hold constant when comparing across panel sizes. |
 | `equiluminant` | `false`, `true` | Scale the brighter colour down to the luminance of the dimmer one. Expected to *weaken* the depth, but it is the only way to attribute a size bias to colour rather than to brightness, so both levels are kept throughout. |
@@ -132,19 +134,15 @@ chromostereopsis; note that on black every colour has a Michelson contrast of 1,
 `luminance2=1`, `dither_shared=true` (both panels get the same dither pattern, so colour
 assignment is the only difference between them). One random `seed` per trial, logged.
 
-**`outline`** (pilot 2, not in Pyllusion): a solid coloured outline, in the disc's own colour, just inside its
+**`outline`** (in pilot 2's `stimulus.js`, not in Pyllusion): a solid coloured outline, in the disc's own colour, just inside its
 edge, in the same units as `gap` (0 = none). It keeps the disc's edge, and so its size, defined when the disc is
-sparsely dithered. It is invisible on a solid disc, so it only matters below `density = 1`; pilot 2
-crosses the two (0 and 0.01, as wide as the gap, x density 0.1, 0.5, 1), minus two combinations (below), leaving 4
-distinct conditions.
+sparsely dithered. Pilot 2 keeps it at 0 and density at 0.5 or more; outline with sparser dither is
+saved for a later pilot.
 
 **Excluded combinations**: pilot 1, `illusion_strength = 0` with `gap = 0` (same colour and no
 visible edge, so the disc is invisible); offending trials are repaired by *swapping* a factor level
-with another trial, which preserves every factor's marginal balance. Pilot 2, at every strength: `density = 0.1` with
-`outline = 0` (with 9 in 10 dither cells black, the disc's edge is too ill-defined to judge size by;
-invisible at strength 0), and `density = 1` with an outline (the same image as without it, so not
-repeated; density 1 is the solid reference for both outline levels). Both are dropped from the
-factor's levels, so coloured outline vs none can only be compared at density 0.5.
+with another trial, which preserves every factor's marginal balance. Pilot 2: none so far; strength 0
+at density 0.5 (where only the gap marks the disc's edge) is to be checked by eye before collecting.
 
 ### The brightness confound, which is the thing to watch
 
@@ -163,18 +161,22 @@ pilot is to find cells where *colour* does more than brightness alone.
 
 Chromostereopsis depends on the observer's optics, the display and the viewing conditions,
 none of which an online study can set. Demographics therefore record glasses and correction,
-self-reported colour and depth vision, device, viewing distance and room lighting. Note the
+self-reported colour and depth vision, device, viewing distance (from pilot 2, measured by a
+calibration instead) and room lighting. Note the
 literature's recommendation is a dark *stimulus* in a well-lit *room* (in dim light the pupil
 dilates eccentrically and the direction of the effect decorrelates from the predicted
 disparity), which cuts against the folk advice that a darker room is stronger.
 
 Viewing distance also changes the *retinal* size of the stimulus, because the canvas is
-fitted to the viewport (4:3, at most 90% of the window) rather than to a fixed visual angle.
+fitted to the viewport (4:3, at most 85% of the window's height and 96% of its width) rather than to a fixed visual angle. From
+pilot 2 a calibration (Virtual Chinrest) records arcmin per pixel; the size task keeps the fitted
+canvas, tasks B and C are drawn in visual angle.
 
 ## Data
 
 One JSON file per session, a single container with `session`, `demographics`, `design` (the
-`DESIGN` object the trials were built from) and `trials` — one entry per trial carrying the
+`DESIGN` object the trials were built from) and `trials` (from pilot 2: `calibration`, and one array
+per task, `size_trials`, `vernier_trials`, `match_trials`, `depth_trials`) — one entry per trial carrying the
 response, the RT, and the **full Pyllusion parameter dictionary** for that trial, including all
 the derived luminance and area quantities. The task also offers a flat CSV download of the same
 thing; the JSON is what is kept, since it is the lossless version.
@@ -185,7 +187,8 @@ Sessions reach this repo two ways:
   `zenodo.org/uploads/22944626`). The task streams one record per trial
   into a DataPipe session and sends the whole container at the end, as
   `[test_]chromostereopsis_<start, UTC>_<participant_id>.json`; someone who stops partway
-  leaves a `<name>-<id>.partial.json` (a bare array of `frame` and `trial` records) instead.
+  leaves a `<name>-<id>.partial.json` (a bare array of `frame` and trial records: `trial` in pilot 1;
+`size_trial`, `vernier_trial`, `match_trial`, `depth_trial` in pilot 2) instead.
   `data/download.py --pilot N` (adapted from TestYourself's, standard library only) pulls that
   pilot's deposit into `data/pilotN/raw/`, which is **git-ignored** (`data/*/raw/`): this repo is
   public and served by GitHub Pages, so participant data must never be committed. Details in
@@ -209,9 +212,14 @@ size).
 `illusion_strength`, and estimate each observer's direction so that opposite effects are not
 averaged out.
 
-**This study cannot** measure the eye's optics, separate the optical stage from the perceptual one,
-or measure the perceptual stage on its own. These would likely need a lab study with optical
-measures (e.g. vernier alignment for chromatic aberration).
+**This study cannot** measure the eye's optics precisely, separate the optical stage from the
+perceptual one, or measure the perceptual stage on its own. These would likely need a lab study with
+optical measures.
+
+**Pilot 2 tries coarse online versions** of two lab approaches: monocular vernier alignment (task B,
+an optical predictor, checked by its sign reversal on magenta) and a red/blue size match on plain discs
+(task C, a check on the size task's bias). Whether they are precise enough
+online is part of what the pilot tests; they do not lift the limitation.
 
 ## Measuring perceived depth
 
@@ -231,7 +239,8 @@ measures (e.g. vernier alignment for chromatic aberration).
 
 ### What a depth report adds
 
-It is not a replacement for the size task but does two things:
+It is not a replacement for the size task but does two things (pilot 2 also measures each
+participant's optically predicted direction, task B: see **Limitation: optics vs perception**):
 
 1. **Classifies each participant's current depth percept** (red nearer, blue nearer, no depth or
    unclear), to be matched with their size bias so that opposite effects are not averaged out.
@@ -239,22 +248,23 @@ It is not a replacement for the size task but does two things:
    the same session and conditions as the size task, not treated as a fixed trait; nor are the class
    counts an estimate of how common each percept is.
 2. **Could test stimulus factors as moderators of the depth seen.** Not in pilot 2, which keeps
-   task 2 short and solid (no dither); in the main experiment, task 2 can use whichever dither gives
-   the strongest effect in task 1.
+   the depth task (D) short and solid (no dither); in the main experiment, it can use whichever
+   dither gives the strongest effect in the size task.
 
 It does not lift the optics vs perception limitation: it says what people see, not whether the
 cause is optical.
 
 ### Options considered
 
-1. **Direct depth judgement after the size task** (chosen for pilot 2). One panel at a time,
-   centred: "which looks nearer, the circle or the surrounding area?", answered circle, surround or no
-   difference (10-20% of observers see no depth; a forced choice would hide them). Showing both panels
+1. **Direct depth judgement after the size task** (pilot 2's task D, optional). One panel at a time,
+   centred: "which looks nearer, the circle or the surrounding area?", on a continuous slider
+   from "Circle definitely nearer" through "No difference" to "Surround definitely nearer" (10-20% of
+   observers see no depth; a forced choice would hide them), giving a depth score from -1 to +1. Showing both panels
    was hard to judge, as two discs cannot be fixated at once. Figures tend to look in front of their
    ground, so the measure is the difference between red and blue discs, which cancels that bias.
    Full-strength, solid discs only, as the task only has to classify each participant. Run **after**
    the size task, so that size judgements are made before participants know the study is about
-   depth. About 5 minutes. Design details: `experiment/pilot2/task2_depth/README.md`.
+   depth. About 3 minutes. Design details: `experiment/pilot2/taskD_depth/README.md`.
    Weaknesses: subjective, open to demand effects, and "which is nearer" on a flat screen is an odd
    question, so some will guess.
 2. **Nulling by colour adjustment** (not yet implemented). Participants adjust the colour balance of
@@ -268,7 +278,8 @@ stimulus), and artificial pupils, which reverse the effect in many observers.
 ## Status
 
 - **Pilot 1** is finished: 15 participants, written up in `analysis/pilot1/pilot_analysis.pdf`.
-- **Pilot 2** is in design: size task plus a short depth task; see `experiment/pilot2/README.md`.
+- **Pilot 2** is in design: calibration, A (size), B (vernier), C (size matching), D (depth,
+  optional); see `experiment/pilot2/README.md`.
   No DataPipe experiment yet (`DATAPIPE_EXPERIMENT = ""`).
 - **Main study**: add age back to the demographics (dropped for pilot 2, too few participants to
   analyse it). Sex is not collected: there is no known evidence that it moderates chromostereopsis

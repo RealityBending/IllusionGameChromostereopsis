@@ -1,116 +1,161 @@
 # Chromostereopsis pilot 2
 
-**In design**: not yet online (see [Before collecting](#before-collecting)).
+**In design**, not yet online ([Before collecting](#before-collecting)).
 
-Plain HTML/JS, no dependencies. Open `index.html` locally to try the task (`?task=2` to skip to task
-2). Check each task's stimuli in its `stimuli.html` ([task 1](task1_size/stimuli.html),
-[task 2](task2_depth/stimuli.html); open locally, no server needed): they draw them with this
-folder's own code and designs, so they always show the current levels.
+Plain HTML/JS. Open `index.html` locally. Test shortcuts (always a test run): `?task=B` (or `A`, `C`,
+`D`) starts at that task; `?calib=skip` uses nominal calibration values (96 dpi, 60 cm). Stimulus
+previews: [A](taskA_size/stimuli.html), [D](taskD_depth/stimuli.html).
 
-## Aims
+## Aim
 
-These follow the study's aims ([main README](../../README.md)), and give a first indication on its
-viability criteria ([`AGENTS.md`](../../AGENTS.md#aim)).
+**Can these tasks run online and make sense to participants?** For each task: does it run on
+participants' own setups, is it understood, how long does it take, how precise is it per person,
+and does it pass its own checks. Results bear on the main study's questions (below) only as a
+first indication.
 
-1. **Primary: does the size bias depend on perceived depth?** Each participant's current depth
-   percept (task 2) is matched with their size bias (task 1), in the same session and viewing
-   conditions. Pilot 2 is the first to make this comparison.
-2. **Secondary, a more sensitive size task**: smaller size differences (0.01 added; pilot 1's
-   smallest was 0.025), so that more trials sit near threshold, where a small bias should show most;
-   and finer illusion strength (7 levels instead of 5).
-3. **Secondary, stimulus conditions: dither density at a fixed dither size**: most parameters are
-   now fixed from pilot 1 ([Shared settings](#shared-settings)), including dither size at 4 px, the
-   only factor with a tentative moderating effect in pilot 1 (weaker at 2 px; p = 0.07 after
-   correction). Density is tested at that size. As density 1 is solid, this also tests whether dither
-   matters at all (pilot 1 found no difference, but with dither size varying alongside). **Still to
-   choose** between two designs: [`task1_size/density_options.md`](task1_size/density_options.md).
+## What the tasks are for (main study)
 
-Practical: session length, data saving, and whether the instructions are followed.
+A is the outcome: does it show a red/blue size bias? B, C and D interpret it:
 
-## The session
+- **Does A follow B** (optically predicted depth direction)?
+- **Does A follow C** (plain-disc size match)?
+- **Does A follow D** (subjective depth assessment using a similar stimulus design)?
 
-Two tasks in one session, so that depth and size are measured under the same viewing conditions:
+B and D also check each other: do people report the depth their optics predict?
 
-| Task | What | Trials | README |
-| ---- | ---- | ------ | ------ |
-| 1, size | Main task. Two discs side by side: which is larger? | 252 | [`task1_size/`](task1_size/README.md) |
-| 2, depth | One disc at a time: does the circle or the surrounding area look nearer? | 24 | [`task2_depth/`](task2_depth/README.md) |
+**Caveat:** ~0.6 arcmin disparities imply ~1 mm of depth at 66 cm, so size constancy predicts only
+~0.2% size change. A bias that does follow B would point to more than disparity-driven size
+constancy.
 
-Flow: consent > demographics > task 1 instructions with two examples > 4 size blocks with breaks >
-task 2 instructions > depth trials > end screen (task 1 accuracy and RT; how often red or blue
-looked in front, naming chromostereopsis; saves to Zenodo, offers JSON/CSV download). A 500 ms
-achromatic noise mask follows each response in both tasks, to cut the colour afterimage.
+## Tasks
+
+- **Calibration:** arcmin per pixel for B; fixes C's disc size in visual angle.
+- **A, size:** the task under test (Illusion Game style).
+- **B, vernier:** each person's optically predicted depth direction (red-nearer, blue-nearer or
+  unclassified). Optics, not perception; validated by the magenta reversal.
+- **C, size match:** the same bias with a simpler stimulus and a different method (8 settings with
+  both eyes; per-person precision ~1.5%, close to A's effect size). Then 8 with one eye: both eyes
+  minus one is the stereo part, expected (~0.2%) to be below precision.
+- **D, depth (optional):** subjective rating on A's stimulus; figure-ground and expectation feed in.
+
+## Session
+
+Desktop or laptop with a keyboard; about 20 minutes in one timed test run (an informed tester), so
+likely 22-25 for first-timers. Participants see the
+tasks as 1-4.
+
+| Task | What | Settings | README |
+| ---- | ---- | -------- | ------ |
+| Calibration | Card match (screen scale), blind spot (distance) | 1 + 5 sweeps | [`calibration/`](calibration/README.md) |
+| A, size | Which disc is larger? (2AFC) | 168 | [`taskA_size/`](taskA_size/README.md) |
+| B, vernier | Align red and blue bars, one eye, on black and magenta | 16 | [`taskB_vernier/`](taskB_vernier/README.md) |
+| C, size match | Match a red and a blue disc, both eyes then one | 8 + 8 | [`taskC_match/`](taskC_match/README.md) |
+| D, depth (optional) | Circle or surround nearer, on a slider | 24 | [`taskD_depth/`](taskD_depth/README.md) |
+
+Flow: device check > consent (set-up: card, arm's length, zoom 100%, lights on) > demographics >
+calibration > A > B > C > D > end screen. The end screen shows A's accuracy and RT and a D summary,
+saves the whole session (all tasks) to Zenodo, and offers a download; participants from a
+recruitment platform get a return button with the completion code, or the "no card" code if they
+stopped at the card step. A comes first so size is judged before participants know the study is about colour and
+depth. D is switched off with `DEPTH_DESIGN.enabled = false`.
+
+**Desktop only**: steadier viewing distance, finer resolution, arrow-key adjustment. Recruit with a
+desktop filter. The task stops on touch-only devices or screens under 1000 px, asks for a wider
+window if needed, and the card match needs the arrow keys (confirms a keyboard).
 
 ## Files
 
 | File | What |
 | ---- | ---- |
-| `task1_size/design.js` | Task 1: `DESIGN` and `makeTrials()`, plus the helpers and settings shared with task 2 (fixed stimulus options, exclusions, fixation, mask). |
-| `task2_depth/design.js` | Task 2: `DEPTH_DESIGN`, `makeDepthTrials()` and the trial-order rules. |
-| `stimulus.js` | Port of Pyllusion's chromostereopsis parameters and image functions, plus `outline` (not in Pyllusion). A trial can be re-rendered from its `Seed`. |
-| `experiment.js` | Screens, timing, data, saving; both tasks, in sections. |
-| `index.html` | Page, demographics form, instructions for both tasks. |
-| `task1_size/stimuli.html`, `task2_depth/stimuli.html` | Previews of each task's stimuli. Not part of the task. |
-| `vendor/datapipe-client.js` | DataPipe client, the only third-party file. |
+| `stimulus.js` | Pyllusion port (A and D stimuli); re-renders a trial from its `Seed` |
+| `common.js` | Helpers: randomisation, keys, adjustment, visual angle, colours, sub-pixel drawing |
+| `calibration/calibration.js` | Calibration |
+| `taskA_size/design.js` | A's design, plus stimulus settings shared with D |
+| `taskB_vernier/`, `taskC_match/` | `design.js` (settings, trial list) and runtime |
+| `taskD_depth/design.js` | D's design and trial order |
+| `experiment.js` | Flow, tasks A and D, data, saving |
+| `index.html` | Page and instructions |
+| `vendor/datapipe-client.js` | DataPipe client (only third-party file) |
 
-## Shared settings
+## Visual angle and colours
 
-Held fixed (`DESIGN.fixed`), in both tasks unless noted:
+- B and C are drawn in visual angle from the calibration, at device-pixel resolution. A and D keep
+  pilot 1's window-fitted canvas (comparable with pilot 1); the calibration is logged.
+- All tasks use the same **equiluminant red and blue** (red scaled to blue's luminance in linear
+  light): sRGB (158, 0, 0) and (0, 0, 255).
+- B's **magenta** is red + blue light *added*, (158, 0, 255), not a 50/50 mix: only the sum
+  reverses the optical prediction. It looks purple because the red is dimmed.
+
+## Feasibility checks
+
+- **Calibration:** share of plausible card matches and blind-spot distances.
+- **A:** accuracy by difference (is 0.01 above chance?); per-person bias precision.
+- **B:** share passing the magenta reversal (both eyes); share classifiable as red- or
+  blue-nearer.
+- **C:** per-person precision (expected ~1.5%); is the stereo part (both eyes minus one) detectable?
+- **D:** within-person consistency.
+- **All:** duration, drop-outs (including "no card"), wrong covered eye, participant comments.
+
+## Decision rules
+
+- B: an eye whose black offset is near zero (e.g. |z| < 2) cannot show a reversal and is
+  unclassified, not a failure. Fails only if an eye with a clear black offset does not reverse on
+  magenta; failures are left out of the B comparisons.
+- B and C settings with a wrong reported covered eye are dropped.
+- People whose bias is within noise are inconclusive, not failures.
+- A disagreement between A and C may come from A's surround, the method or noise.
+- Implausible calibrations are kept; arcmin analyses are repeated without them.
+
+## Shared settings (A and D)
 
 | Fixed | Value |
 | ----- | ----- |
 | `equiluminant` | true |
-| `gap` | 0.01 |
-| `size` | 0.5 (task 2 varies it: 0.5, 1) |
+| `gap` | 0.03 (pilot 1: 0, 0.02, 0.06) |
+| `size` | 0.5 (D: 0.5, 1) |
 | `dither_size` | 4 px |
 | `size_panel` | fill |
-
-**Gap**: with no gap, screens may show a purple seam where red meets blue due to display
-rendering, so pilot 2 uses a thin 0.01 gap.
-
-## Changes from pilot 1
-
-Parameter levels side by side: [main README](../../README.md#design-by-pilot). Also changed:
-
-- **Exclusions**: pilot 1 excluded strength 0 with gap 0; pilot 2 excludes density 0.1 without the
-  outline, and density 1 with it (a repeat of density 1 without).
-- **Data file**: `chromostereopsis_pilot2_<start>_<id>.json`, with `session.pilot = 2`.
+| `outline` | 0 |
 
 ## Data
 
-One JSON per session, as in pilot 1, with `session` (ids, times, device, canvas/screen size,
-`pilot`, and `start_task`, 2 for a `?task=2` test run), `demographics`, `design` (the settings used,
-task 2's under `design.depth`), `trials` (task 1) and, new, `depth_trials` (task 2). Every trial
-carries `task` (`size` or `depth`); the fields of each are listed in its task's README. The CSV
-download is the same, flattened, both tasks in one table.
+One JSON per session: `session` (ids, times, device, `test`, `start_task`, `stopped`, `recruitment`:
+`ids`, `completion`),
+`demographics`, `calibration`, `design` (`size`, `calibration`, `vernier`, `match`, `depth`),
+`size_trials`, `vernier_trials`, `match_trials`, `depth_trials`. Fields: each task's README. CSV:
+all tasks in one table.
 
 ## Saving
 
-Through [DataPipe](https://pipe.jspsych.org) to Zenodo, as
-`[test_]chromostereopsis_pilot2_<start, UTC>_<participant_id>.json`; an abandoned session leaves a
-`...partial.json`. Fetch with `python data/download.py --pilot 2` (on the machine where
-`data/pilot2/raw` resolves; needs a Zenodo token, see the script's header).
-
-The DataPipe client is vendored, not loaded from a CDN, so it cannot change during a study:
-`datapipe-client@0.2.0`, sha256 `b2af030b77d8ccc6619582691dd94022b8d388230186b1a24cc736939774310c`
-(same as pilot 1).
+DataPipe to Zenodo as `[test_]chromostereopsis_pilot2_<start, UTC>_<id>.json`; abandoned sessions
+leave a `.partial.json`; "no card" stops are saved too. Fetch with
+`python data/download.py --pilot 2`. Client vendored: `datapipe-client@0.2.0`, sha256
+`b2af030b77d8ccc6619582691dd94022b8d388230186b1a24cc736939774310c`.
 
 ## Before collecting
 
-- Choose density option A or B ([`task1_size/density_options.md`](task1_size/density_options.md)).
-- Decide whether task 2 keeps no time limit (the stimulus stays until the response; RT is recorded)
-  or uses a fixed exposure.
-- Set up a new DataPipe experiment and Zenodo deposit: `DATAPIPE_EXPERIMENT` in `experiment.js`
-  (currently empty, so the end screen asks participants to download their file instead) and
-  `DEPOSITS[2]` in `data/download.py`. Then add both ids to [Saving](#saving).
-- Once pushed, add the live link
-  (`https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilot2/`, `?test` for a
-  test run) here and in the main README's Pilots table.
-- Set up `analysis/pilot2/` (see each task's Analysis section).
-- Run through both tasks on a touch screen (done on keyboard).
+- **Study description**: state clearly that participants need a **bank card (or any card
+  that size, e.g. a driving licence)** and a **desktop or laptop with a keyboard**, and that the study
+  ends early without a card. Filter on desktop devices.
+- **Recruitment platform** (if used): fill in `RECRUITMENT` in `experiment.js` (id parameters,
+  completion link, completion and "no card" codes); decide the payment for the "no card" exit and
+  check the platform's policy on early exits.
+- **Participant ids** from the platform are logged (`session.recruitment`): if the Zenodo deposit is
+  public, restrict it or strip the ids before publishing.
+- Choose the gap and check strength 0 at density 0.5 in [`stimuli.html`](taskA_size/stimuli.html).
+- Time runs by naive testers; if too long, trim A first (`n_sets`, even), then B (`n_per_eye`, even).
+- Check B's fine steps and the calibration on a retina and a standard screen.
+- Decide on D.
+- DataPipe experiment and Zenodo deposit (`DATAPIPE_EXPERIMENT`, `DEPOSITS[2]`).
+- Live link here and in the main README; `analysis/pilot2/analysis.qmd` (a test-run report and
+  single-session script are there already).
+
+## Saved for later
+
+Magenta in A, C, D; coloured outline and sparse dither; confidence ratings in A; surround versions
+of C; per-participant equiluminance.
 
 ## Caveats
 
-As in pilot 1: chromostereopsis likely depends on the display, viewing distance and lighting, none
-of which are controlled online; they are recorded instead. The canvas fits the window, so retinal
-size varies with viewing distance. `dither_size` is in pixels, so its visual angle varies too.
+Calibration error (~3 cm in lab validation) and movement after it; covering an eye is only
+self-reported; A's retinal size varies; screens and lighting are not controlled.

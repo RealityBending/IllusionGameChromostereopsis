@@ -1,34 +1,34 @@
-// Task 2, depth task: the experimental design. Loads after task1_size/design.js, whose helpers
-// (shuffle, applyLevel, isExcluded, randomInteger) and shared settings (DESIGN.fixed,
-// DESIGN.exclude, DESIGN.fixation_duration, DESIGN.mask) it uses.
+// Task D, depth report: the experimental design. Loads after taskA_size/design.js, whose shared
+// settings (DESIGN.fixed, DESIGN.exclude, DESIGN.fixation_duration, DESIGN.mask) it uses; helpers are
+// in ../common.js. Optional: `enabled: false` leaves it out of the session.
 //
-// One panel at a time (the left panel of the usual stimulus, centred; see experiment.js): "which
-// looks nearer, the circle or the surrounding area?", answered circle, surround or no difference. A
-// depth report has no correct answer, so it does not replace the size task. It classifies each
-// participant's current depth percept (red nearer, blue nearer or no depth) under the same viewing
-// conditions as their size judgements, so that the two can be matched. Run after the size task so that the size judgements are made before
-// participants know the study is about depth. Notes: AGENTS.md > Measuring perceived depth.
+// One panel at a time (the left panel of task A's stimulus, centred; see experiment.js), with task
+// A's gap and colours. "Which looks nearer, the circle or the surrounding area?", answered on a
+// continuous slider from "Circle definitely nearer" through "No difference" to "Surround definitely
+// nearer" (coded +1 to -1 as `circle_nearer`, and as `red_nearer` once the disc's colour is taken
+// into account; the participant only sees the labels). A depth report has no correct answer: it
+// gives each participant a depth score and class under the same viewing conditions as tasks A to C.
+// Last in the session, so that the size judgements of task A are made before participants know the
+// study is about depth. Notes: AGENTS.md > Measuring perceived depth.
 //
-// Kept short and simple: full-strength red and blue discs only, solid (density 1, no dither), no
-// outline, task 1's gap. As only the left panel is shown, the sign of
-// the strength is the disc's colour (positive = red disc on blue). Dither is not varied here: in the
-// main experiment, task 2 can use whichever dither gives the strongest effect in task 1.
+// Full-strength red and blue discs only, solid (density 1, no dither). As only the left panel is
+// shown, the sign of the strength is the disc's colour (positive = red disc on blue).
 //
-// Disc size varies (0.5, as task 1, and 1) so that a colour can come up twice in a row without
+// Disc size varies (0.5, as task A, and 1) so that a colour can come up twice in a row without
 // repeating the same image: with one size, the no-repeat rule below would force red and blue to
 // alternate, a pattern participants could answer by. Too few trials per size to compare sizes.
 //
-// 2 sizes x (6 red + 6 blue) = 24 trials to classify each participant's depth direction (48 before,
-// with purple trials: too long, about 8 minutes). Figures tend to look in front of their ground, but
-// the red vs blue comparison cancels that. No time limit: the stimulus stays until the response (RT
-// is still recorded).
+// 2 sizes x (6 red + 6 blue) = 24 trials. Figures tend to look in front of their ground, but the red
+// vs blue comparison cancels that. No time limit: the stimulus stays until the response is confirmed
+// (RT is still recorded).
 
 const DEPTH_DESIGN = {
+    enabled: true, // false = the session ends after task C
     n_reps: 6, // per strength level and size; or an object giving it per strength level
     illusion_strength: [-1, 1], // no 0: see above
     factors: { size: [0.5, 1] }, // fully crossed with strength; varied, not planned as a test
-    // Overrides DESIGN.fixed. Solid discs: dither is tested in task 1, and the main experiment's
-    // task 2 can use whichever dither works best there. (Disc sizes: equal disc and surround areas
+    // Overrides DESIGN.fixed. Solid discs: dither is tested in task A, and the main experiment's
+    // depth task can use whichever dither works best there. (Disc sizes: equal disc and surround areas
     // at about 1.06.)
     fixed: { density: 1, outline: 0 },
     difference: 0, // discs the same size (it would only matter for the hidden panel anyway)
@@ -44,7 +44,7 @@ const DEPTH_DESIGN = {
 // --- Trial list --------------------------------------------------------------------------------
 // Every strength level fully crossed with every level of each factor in `design.factors`, each cell
 // `n_reps` times (a number, or an object giving it per strength level), with `sizeDesign.fixed`
-// overridden by `design.fixed`, excluded combinations dropped (by the size task's rules), in an order
+// overridden by `design.fixed`, excluded combinations dropped (by task A's rules), in an order
 // that follows the rules above. Returns {trial, options} in the same form as makeTrials().
 function makeDepthTrials(design, sizeDesign, width, height) {
     let cells = design.illusion_strength.map((strength) => ({ illusion_strength: strength }))
