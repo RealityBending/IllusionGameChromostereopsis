@@ -2,9 +2,22 @@
 
 **In design**, not yet online ([Before collecting](#before-collecting)).
 
-Plain HTML/JS. Open `index.html` locally. Test shortcuts (always a test run): `?task=B` (or `A`, `C`,
-`D`) starts at that task; `?calib=skip` uses nominal calibration values (96 dpi, 60 cm). Stimulus
-previews: [A](taskA_size/stimuli.html), [D](taskD_depth/stimuli.html).
+Plain HTML/JS. Open `index.html` locally, or online (once pushed to `main`):
+
+| Test | Link |
+| ---- | ---- |
+| Full session | [`index.html?test`](https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilot2/index.html?test) |
+| Calibration, then A onwards | [`?task=A`](https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilot2/index.html?task=A) |
+| A onwards | [`?task=A&calib=skip`](https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilot2/index.html?task=A&calib=skip) |
+| B onwards | [`?task=B&calib=skip`](https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilot2/index.html?task=B&calib=skip) |
+| C onwards | [`?task=C&calib=skip`](https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilot2/index.html?task=C&calib=skip) |
+| D | [`?task=D&calib=skip`](https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilot2/index.html?task=D&calib=skip) |
+| A stimuli | [`taskA_size/stimuli.html`](https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilot2/taskA_size/stimuli.html) |
+| D stimuli | [`taskD_depth/stimuli.html`](https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilot2/taskD_depth/stimuli.html) |
+
+`?task=` skips consent and demographics and starts at that task, then carries on to the end (close
+the tab to stop). `?calib=skip` uses nominal values (96 dpi, 60 cm) instead of the calibration.
+All of these are saved as test runs.
 
 ## Aim
 
