@@ -78,7 +78,7 @@ The illusion is measured **objectively** in this task: it shows up as an asymmet
 and on the right. Pilot 1 collected no depth report. Pilot 2 (desktop only) adds a visual-angle calibration and
 three tasks: B, monocular vernier alignment (each participant's optically predicted depth
 direction, which ties a size bias to chromostereopsis); C, red/blue size matching on plain discs, both
-eyes then one (a check on A's bias, and its stereo part); D, an optional subjective depth slider (compared mainly with B). See `experiment/pilot2/README.md`.
+eyes then one (a check on A's bias, and its stereo part); D, a subjective depth slider (compared mainly with B). See `experiment/pilot2/README.md`.
 
 ## The parameters
 
@@ -256,20 +256,26 @@ cause is optical.
 
 ### Options considered
 
-1. **Direct depth judgement after the size task** (pilot 2's task D, optional). One panel at a time,
-   centred: "which looks nearer, the circle or the surrounding area?", on a continuous slider
-   from "Circle definitely nearer" through "No difference" to "Surround definitely nearer" (10-20% of
-   observers see no depth; a forced choice would hide them), giving a depth score from -1 to +1. Showing both panels
+1. **Direct depth judgement after the size task** (pilot 2's task D). One panel at a time,
+   centred: "compared to the surround, the circle seems...", on a continuous slider from "Much
+   further away from me" through "Same distance" to "Much closer to me", asking for the strength of
+   the depth seen rather than confidence in its direction, in terms of distance from the viewer
+   rather than background/foreground (figure-ground terms, which would favour the circle) (10-20% of observers see no depth; a forced
+   choice would hide them), giving a depth score from -1 to +1. Showing both panels
    was hard to judge, as two discs cannot be fixated at once. Figures tend to look in front of their
    ground, so the measure is the difference between red and blue discs, which cancels that bias.
    Full-strength, solid discs only, as the task only has to classify each participant. Run **after**
    the size task, so that size judgements are made before participants know the study is about
    depth. About 3 minutes. Design details: `experiment/pilot2/taskD_depth/README.md`.
-   Weaknesses: subjective, open to demand effects, and "which is nearer" on a flat screen is an odd
-   question, so some will guess.
+   Weaknesses: subjective, open to demand effects, and depth on a flat screen is an odd question, so
+   some will guess.
 2. **Nulling by colour adjustment** (not yet implemented). Participants adjust the colour balance of
    one panel until the discs look level in depth; the setting is a continuous measure of each
    person's depth strength. Fiddly online and slower than option 1.
+3. **Comparison of stimulus versions** (not yet implemented; for a future pilot). Two versions side
+   by side, e.g. with different dither, and participants say which gives the stronger depth. A
+   direct way to test stimulus factors as moderators of the depth seen, without needing a depth
+   scale that means the same to everyone.
 
 **Not practical online:** matching against a probe with real binocular disparity (the classic lab
 method; needs a stereoscope or shutter glasses, and red/cyan anaglyph glasses clash with the red/blue
@@ -278,8 +284,8 @@ stimulus), and artificial pupils, which reverse the effect in many observers.
 ## Status
 
 - **Pilot 1** is finished: 15 participants, written up in `analysis/pilot1/pilot_analysis.pdf`.
-- **Pilot 2** is in design: calibration, A (size), B (vernier), C (size matching), D (depth,
-  optional); see `experiment/pilot2/README.md`.
+- **Pilot 2** is in design: calibration, A (size), B (vernier), C (size matching), D (depth);
+  see `experiment/pilot2/README.md`.
   No DataPipe experiment yet (`DATAPIPE_EXPERIMENT = ""`).
 - **Main study**: add age back to the demographics (dropped for pilot 2, too few participants to
   analyse it). Sex is not collected: there is no known evidence that it moderates chromostereopsis

@@ -13,9 +13,13 @@ number of confounding factors.
 
 ## Task
 
-Red bar above blue (or the reverse), one eye covered by hand. Move the lower bar with
-<kbd>&larr;</kbd>/<kbd>&rarr;</kbd> (<kbd>Shift</kbd>: coarse) until aligned; <kbd>Enter</kbd>.
-Then "Which eye did you cover?". Key reminder on screen while adjusting.
+Red bar above blue (or the reverse), one eye covered by hand (a diagram in the blind-spot step's
+style: an empty screen, the viewing eye open and looking at it, a plain grey rectangle over the covered eye; one example in the instructions; during the task, per
+setting, only the eyes, without the screen, line of sight or labels). Move the lower
+bar with a slider (the arrow keys nudge it; <kbd>Shift</kbd>: coarse) until aligned; <kbd>Enter</kbd>.
+Then "Which eye did you cover?" (text only). Reminder on screen while
+adjusting. Cues below the lower bar: a pointer at onset (until the first change, at most 1 s), then a
+faint arrow for 0.3 s after each change, showing which way it moved.
 
 ## Design
 
@@ -27,7 +31,8 @@ device pixels.
 | Bars | 180 x 12 arcmin, 8 arcmin gap |
 | Colours | Task A's equiluminant red and blue |
 | Backgrounds | Black, then magenta (red + blue light added: (158, 0, 255)) |
-| Steps | 0.25 arcmin; Shift 2 |
+| Slider | Spans 40 arcmin; alignment at a random 30-70% of its length per setting |
+| Arrow-key nudges | 0.25 arcmin; Shift 2 |
 | Start | 2-10 arcmin off, random sign; pair jittered up to 30 arcmin |
 | Settings | 4 per eye per background = 16; eyes alternate; top bar swaps halfway |
 
@@ -47,7 +52,10 @@ Blue may look thinner: the eye resolves fine blue detail poorly.
 | `eye_covered`, `eye_viewing`, `eye_covered_reported`, `eye_check` | Eye instructed, reported, match |
 | `top_color`, `moving_color` | Lower bar moves |
 | `delta_arcmin`, `start_offset_arcmin`, `start_offset_red_arcmin`, `jitter_arcmin` | Positions |
-| `n_steps`, `rt` | Key presses, time to Enter |
+| `slider_zero`, `slider_range_arcmin` | Where alignment was on the slider; the `delta_arcmin` it spanned |
+| `rt`, `rt_first_input` | Time to Enter; to the first change |
+| `n_changes`, `n_key_steps`, `n_drags`, `n_reversals`, `path_length_arcmin`, `n_refused` | Adjustment summaries |
+| `trajectory` | Every change: [ms from the slider appearing, `delta_arcmin`, `"d"` drag / `"k"` key] |
 
 ## Analysis
 

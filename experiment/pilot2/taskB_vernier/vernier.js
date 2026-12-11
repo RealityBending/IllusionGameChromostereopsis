@@ -24,11 +24,19 @@ const Vernier = (() => {
             rectShape(cx - w / 2, topY0, cx + w / 2, topY0 + L, colors[top]),
             rectShape(xMoving - w / 2, botY0, xMoving + w / 2, botY0 + L, colors[bottom]),
         ])
+        // Where the cues go, in CSS px: below the moving bar's lower end
+        const dpr = window.devicePixelRatio || 1
+        return { x: xMoving / dpr, y: (botY0 + L + VisualAngle.arcminToDevicePx(VERNIER_DESIGN.cue_gap_arcmin)) / dpr }
     }
 
     function eyeText(eye) {
         return "<b>" + eye.toUpperCase() + "</b>"
     }
+
+    // "Which eye did you cover?" (text only)
+    const EYE_QUESTION =
+        "<p>Which eye did you cover?</p><p><span class='key'>&larr;</span> left eye &nbsp; " +
+        "<span class='key'>&rarr;</span> right eye</p>"
 
     // `show(id)` switches screens; `record(entry)` logs and stages a setting
     async function run(show, record) {
@@ -48,6 +56,7 @@ const Vernier = (() => {
         for (const trial of trials) {
             const background = backgrounds[trial.background]
             screen.style.background = "rgb(" + background.join(",") + ")"
+            screen.classList.toggle("on-magenta", trial.background === "magenta") // white slider (index.html)
             canvas.style.visibility = "hidden"
             prompt.style.display = "block"
             progress.textContent = "Task 2: " + trial.trial + " of " + trials.length
@@ -65,34 +74,44 @@ const Vernier = (() => {
                 }
             }
             prompt.innerHTML =
+                coveredEyesOnly(trial.eye_covered, 160) +
                 "<p>Cover your " + eyeText(trial.eye_covered) + " eye with your hand, and keep it covered until the bars are lined up.</p>" +
                 "<p>Press <span class='key'>space</span> when ready.</p>"
             await waitForKey(["Space"])
 
-            // Adjust
+            // Adjust. The slider spans `slider_span_arcmin` of `delta`, with 0 at `slider_zero` of its
+            // length (random per setting)
             let delta = trial.start_offset_arcmin
+            const span = VERNIER_DESIGN.slider_span_arcmin
+            const range = [-trial.slider_zero * span, (1 - trial.slider_zero) * span]
             prompt.style.display = "none"
             fitCanvasToWindow(canvas)
-            draw(canvas, base, background, trial, delta)
+            let at = draw(canvas, base, background, trial, delta)
             canvas.style.visibility = "visible"
             hint.style.display = "block"
+            const cue = makeCue(screen)
             const onset = await nextPaint()
-            const result = await adjust({
-                increase: "ArrowRight",
-                decrease: "ArrowLeft",
-                onStep: (direction, isCoarse) => {
-                    delta += direction * (isCoarse ? coarse : step)
-                    draw(canvas, base, background, trial, delta)
+            cue.show("&#9650;", at.x, at.y, VERNIER_DESIGN.cue_onset_ms) // points up at the bar that moves
+            const result = await sliderAdjust({
+                parent: screen,
+                range: range,
+                value: delta,
+                step: step,
+                stepCoarse: coarse,
+                onFirstInput: () => cue.hide(),
+                onChange: (value, direction) => {
+                    delta = value
+                    at = draw(canvas, base, background, trial, delta)
+                    cue.show(direction > 0 ? "&#10230;" : "&#10229;", at.x, at.y, VERNIER_DESIGN.cue_move_ms)
                 },
             })
+            cue.remove()
             canvas.style.visibility = "hidden"
             hint.style.display = "none"
 
             // Which eye was covered (a check that the instruction was followed)
             prompt.style.display = "block"
-            prompt.innerHTML =
-                "<p>Which eye did you cover?</p><p><span class='key'>&larr;</span> left eye &nbsp; " +
-                "<span class='key'>&rarr;</span> right eye</p>"
+            prompt.innerHTML = EYE_QUESTION
             const eye = await waitForKey(Object.keys(EYE_KEYS))
 
             const movingColor = trial.top_color === "red" ? "blue" : "red"
@@ -105,8 +124,16 @@ const Vernier = (() => {
                 delta_arcmin: round(delta, 3), // x(moving) - x(fixed)
                 offset_arcmin: round(offset, 3), // x(red) - x(blue): the measure
                 start_offset_red_arcmin: round(movingColor === "red" ? trial.start_offset_arcmin : -trial.start_offset_arcmin, 3),
-                n_steps: result.n_steps,
+                slider_range_arcmin: range.map((v) => round(v, 3)), // of delta_arcmin
                 rt: round(result.time - onset),
+                rt_first_input: result.first_input_time === null ? null : round(result.first_input_time - onset),
+                n_changes: result.n_changes,
+                n_key_steps: result.n_key_steps,
+                n_drags: result.n_drags,
+                n_reversals: result.n_reversals,
+                path_length_arcmin: result.path_length,
+                n_refused: result.refused.length,
+                trajectory: result.trajectory, // [ms from the slider appearing, delta_arcmin, "d" drag / "k" key]
                 background_rgb: background,
                 red_rgb: base.red,
                 blue_rgb: base.blue,
@@ -116,6 +143,7 @@ const Vernier = (() => {
             await sleep(VERNIER_DESIGN.blank_ms)
         }
         screen.style.background = ""
+        screen.classList.remove("on-magenta")
     }
 
     return { run }

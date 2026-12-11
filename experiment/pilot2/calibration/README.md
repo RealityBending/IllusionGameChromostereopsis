@@ -7,8 +7,8 @@ the jsPsych plugin. Settings: `CALIBRATION_DESIGN` in [`calibration.js`](calibra
 
 ## Step 1: card match
 
-Resize a rectangle with <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> (<kbd>Shift</kbd>: 10 px) to a bank card
-held against the screen; <kbd>Enter</kbd>. ISO/IEC 7810 ID-1 cards are 85.60 mm wide, so
+Resize a rectangle with a slider (the arrow keys nudge it by 1 px, <kbd>Shift</kbd>: 10 px) to a
+bank card held against the screen; <kbd>Enter</kbd> or the slider's button. ISO/IEC 7810 ID-1 cards are 85.60 mm wide, so
 **px per mm = width / 85.6**. No card ("this will end the study"): the session stops
 (`session.stopped: "no_card"`; the recruitment platform's "no card" code, if set).
 
@@ -19,7 +19,9 @@ discarded.
 
 ## Step 2: blind spot
 
-Right eye closed, left eye on a white square at the right; a red dot moves left at 20 mm/s; space
+Right eye closed, left eye on a white square at the right (a diagram on the instructions screen
+shows the screen, square and dot, the open left eye's line of sight to the square, and the closed
+right eye); a red dot moves left at 20 mm/s; space
 (or click) when it disappears. The left eye's blind spot is on its outer side, ~13.5 deg from
 fixation, so **distance = square-to-dot distance / tan(13.5 deg)**, from the median of the valid
 sweeps (the original uses the mean).
@@ -33,8 +35,9 @@ sweeps (the original uses the mean).
 
 ## Data
 
-`calibration`: `px_per_mm`, `card_width_px`, `card_start_px`, `card_time`, `card_n_steps`,
-`card_plausible`, `card_checks` (each confirmed match: width, steps, implied screen width, problem);
+`calibration`: `px_per_mm`, `card_width_px`, `card_start_px`, `card_time`, `card_n_changes`,
+`card_plausible`, `card_checks` (each confirmed match: width, `n_changes`, `n_key_steps`, `n_drags`,
+implied screen width, problem, `trajectory` of every slider change);
 `blindspot` (per attempt: sweeps, `n_valid`, `n_missed`, `distance_mm`, `distance_mm_mean`,
 `spread`); `distance_mm`, `distance_source`, `plausible`, `arcmin_per_css_px`, `device_pixel_ratio`.
 

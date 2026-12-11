@@ -3,8 +3,9 @@
 // from calibration/calibration.js; helpers are in common.js. No dependencies.
 //
 // Session: device check (silent unless it fails) > consent > demographics > calibration > A (size, 2AFC) > B (vernier) >
-// C (size matching) > D (depth slider, optional) > end. Participants see the tasks numbered 1 to 4.
-// Desktop and laptop only, keyboard throughout (and the mouse for task D's slider).
+// C (size matching) > D (depth slider) > end. Participants see the tasks numbered 1 to 4.
+// Desktop and laptop only: task A with the arrow keys; the card match, B, C and D with sliders (the
+// arrow keys nudge the card, B and C sliders).
 
 const Experiment = (() => {
     // --- Data log -------------------------------------------------------------------------------
@@ -90,7 +91,7 @@ const Experiment = (() => {
             : "<p>Please return to the study website to finish.</p>"
         box.style.display = "block"
     }
-    const runs = (task) => TASKS.indexOf(task) >= TASKS.indexOf(startTask) && (task !== "D" || DEPTH_DESIGN.enabled)
+    const runs = (task) => TASKS.indexOf(task) >= TASKS.indexOf(startTask)
 
     // --- Screens --------------------------------------------------------------------------------
     function show(id) {
@@ -110,8 +111,8 @@ const Experiment = (() => {
     // --- Device check: desktop or laptop ------------------------------------------------------------
     // Stops on touch-only devices (no fine pointer: phones, most tablets) and on screens under
     // MIN_WIDTH px wide, with a message. A window narrower than that on a large enough screen only has
-    // to be enlarged. Otherwise nothing is shown. The keyboard is confirmed by the calibration's card
-    // match, which can only be done with the arrow keys.
+    // to be enlarged. Otherwise nothing is shown. Task A needs a keyboard (arrow keys); the study
+    // description asks for one.
     const MIN_WIDTH = 1000
     function deviceCheck() {
         const finePointer = window.matchMedia?.("(any-pointer: fine)").matches ?? true
@@ -311,9 +312,12 @@ const Experiment = (() => {
     }
 
     // --- Task D: depth report with a slider -----------------------------------------------------
-    // One panel at a time, centred: a disc on its surround. "Which looks nearer, the circle or the
-    // surrounding area?", on a continuous slider labelled only at the ends and the middle. No handle
-    // until the participant clicks the track; the answer is then confirmed with Enter (or the button).
+    // One panel at a time, centred: a disc on its square surround. "Compared to the surround, the
+    // circle seems...", on a continuous slider labelled only at the ends ("Much further
+    // away from me", "Much closer to me") and the middle ("Same distance"): direction and strength
+    // of the depth seen. Distance from the viewer rather than "background"/"foreground", which are
+    // figure-ground terms (a circle on a square reads as the figure, i.e. the foreground). No handle until the participant clicks the track; the answer is
+    // then confirmed with Enter (or the button).
     //
     // The panel shown is always the left panel of the usual two-panel stimulus, so the signed
     // strength gives the disc's colour: positive = red disc on a blue surround. The full stimulus is
@@ -415,8 +419,8 @@ const Experiment = (() => {
 
         const strength = params.Illusion_Strength
         const discRed = strength > 0
-        // Left end = "Circle definitely nearer" = +1, right end = "Surround definitely nearer" = -1
-        const circleNearer = 1 - 2 * response.position
+        // Left end = "Much further away from me" = -1, right end = "Much closer to me" = +1
+        const circleNearer = 2 * response.position - 1
         record("depth", {
             task: "depth",
             order: trial.trial,
@@ -426,8 +430,8 @@ const Experiment = (() => {
             panel_shown: DEPTH_PANEL, // the panel of the two-panel stimulus shown, centred
             disc_color: discRed ? "red" : "blue",
             slider_position: round(response.position, 4), // 0 = left end, 1 = right end, as clicked
-            circle_nearer: round(circleNearer, 4), // +1 circle definitely nearer, 0 no difference, -1 surround
-            red_nearer: round(discRed ? circleNearer : -circleNearer, 4), // +1 = red definitely nearer
+            circle_nearer: round(circleNearer, 4), // +1 circle much closer, 0 same distance, -1 much further away
+            red_nearer: round(discRed ? circleNearer : -circleNearer, 4), // +1 = red strongly in front of blue
             n_clicks: response.n_clicks,
             rt_first_click: round(response.first_click_time - onset),
             rt: round(response.time - onset),
@@ -576,7 +580,12 @@ const Experiment = (() => {
     }
 
     // Flat version: one row per trial or setting of any task (column `task`), session, demographics
-    // and the calibration's main values repeated, parameters spread out
+    // and the calibration's main values repeated, parameters spread out. A list of plain values is
+    // joined with ","; anything nested (B and C's `trajectory` and `refused`) is kept as JSON text.
+    const cell = (v) =>
+        Array.isArray(v) && v.every((x) => x === null || typeof x !== "object") ? v.join(",")
+            : v !== null && typeof v === "object" ? JSON.stringify(v)
+            : v
     function flatRows() {
         const cal = log.calibration || {}
         const calibration = {
@@ -589,9 +598,9 @@ const Experiment = (() => {
             const row = Object.assign({}, log.session, log.demographics, calibration)
             for (const [key, value] of Object.entries(t)) {
                 if (key === "parameters") {
-                    for (const [k, v] of Object.entries(value)) row[k] = Array.isArray(v) ? v.join(",") : v
+                    for (const [k, v] of Object.entries(value)) row[k] = cell(v)
                 } else {
-                    row[key] = Array.isArray(value) ? value.join(",") : value
+                    row[key] = cell(value)
                 }
             }
             return row
@@ -646,7 +655,14 @@ const Experiment = (() => {
     // --- Flow -----------------------------------------------------------------------------------
     async function start() {
         document.getElementById("n-trials").textContent = DESIGN.n_total
-        document.getElementById("n-tasks").textContent = DEPTH_DESIGN.enabled ? "four" : "three"
+        // Eye diagrams in the instructions (common.js > screenEyesFigure)
+        document.getElementById("bs-figure").innerHTML = blindSpotFigure()
+        document.getElementById("vernier-figures").innerHTML =
+            eyeFigureBox("left", "For example, <b>left eye covered</b>", 300, coveredEyeFigure)
+        document.getElementById("match-figures").innerHTML =
+            eyeFigureBox("none", "First: <b>both eyes open</b>", 260, eyesFigure) +
+            eyeFigureBox("left", "Then: <b>one eye covered</b>", 260, eyesFigure)
+        document.getElementById("depth-figure").innerHTML = eyesOnly("none", 160)
         document.querySelectorAll("input[name=glasses]").forEach((input) => (input.onchange = toggleCorrectionDetails))
 
         await deviceCheck()
@@ -697,7 +713,7 @@ const Experiment = (() => {
                 else DEPTH_DESIGN.fixed[key] = value
             }
         }
-        depthTrials = DEPTH_DESIGN.enabled ? makeDepthTrials(DEPTH_DESIGN, DESIGN, canvasSize.width, canvasSize.height) : []
+        depthTrials = makeDepthTrials(DEPTH_DESIGN, DESIGN, canvasSize.width, canvasSize.height)
         log.design = {
             size: { n_sets: DESIGN.n_sets, n_per_set: DESIGN.n_per_set, n_total: DESIGN.n_total,
                 n_blocks: DESIGN.n_blocks, difference: DESIGN.difference,

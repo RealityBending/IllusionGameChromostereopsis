@@ -3,7 +3,7 @@
 // Scientific Reports 10, 904; github.com/QishengLi/virtual_chinrest), not of its jsPsych plugin.
 //
 // 1. Card match: the participant holds a bank card (ISO/IEC 7810 ID-1, 85.60 x 53.98 mm) against the
-//    screen and resizes a rectangle with the arrow keys until it matches. CSS px per mm = rectangle
+//    screen and resizes a rectangle with a slider (arrow keys nudge it) until it matches. CSS px per mm = rectangle
 //    width / 85.6.
 // 2. Blind spot: right eye closed, left eye on a square near the right edge of the screen; a dot
 //    moves left from the square and the participant presses space when it disappears. With the
@@ -19,7 +19,8 @@ const CALIBRATION_DESIGN = {
     card_height_mm: 53.98,
     card_corner_mm: 3.18,
     card_start_px: [220, 420], // random starting width, CSS px
-    card_step_px: 1, // per arrow press; with Shift, `card_step_coarse_px`
+    card_slider_px: [80, 1000], // widths the slider spans (the top end capped by the window's width)
+    card_step_px: 1, // per arrow-key nudge of the slider; with Shift, `card_step_coarse_px`
     card_step_coarse_px: 10,
     // Plausibility of the match: the screen width it implies (screen.width / px per mm) should be
     // that of a laptop or desktop screen, and the rectangle should have been adjusted at all. If not,
@@ -62,9 +63,9 @@ const Calibration = (() => {
 
     // --- 1. Card match ---------------------------------------------------------------------------
     // Why a confirmed match looks wrong, or null if it looks fine
-    function cardProblem(width, nSteps) {
+    function cardProblem(width, nChanges) {
         const screenMm = screen.width / (width / D.card_width_mm)
-        if (nSteps === 0) return "You pressed Enter without changing the rectangle."
+        if (nChanges === 0) return "You pressed Enter without changing the rectangle."
         if (screenMm < D.card_screen_mm[0] || screenMm > D.card_screen_mm[1]) {
             return "That size would make your screen about " + Math.round(screenMm / 10) + " cm wide, which seems unlikely."
         }
@@ -78,11 +79,12 @@ const Calibration = (() => {
         const rect = document.getElementById("card-rect")
         const note = document.getElementById("card-note")
         note.style.display = "none"
+        document.getElementById("card-slider").innerHTML = ""
         let width = randomInteger(D.card_start_px[0], D.card_start_px[1])
         const startWidth = width
         const draw = () => {
             const pxPerMm = width / D.card_width_mm
-            rect.style.width = width + "px"
+            rect.style.width = round(width, 1) + "px"
             rect.style.height = Math.round(D.card_height_mm * pxPerMm) + "px"
             rect.style.borderRadius = Math.round(D.card_corner_mm * pxPerMm) + "px"
         }
@@ -98,33 +100,43 @@ const Calibration = (() => {
             }
         })
         const checks = []
+        const sliderBox = document.getElementById("card-slider")
+        const maxWidth = Math.min(D.card_slider_px[1], window.innerWidth - 40)
         async function loop() {
             for (;;) {
-                const result = await adjust({
+                const result = await sliderAdjust({
+                    parent: sliderBox,
                     signal: abort.signal,
-                    increase: "ArrowRight",
-                    decrease: "ArrowLeft",
-                    onStep: (direction, coarse) => {
-                        width = Math.max(50, Math.min(window.innerWidth - 20, width + direction * (coarse ? D.card_step_coarse_px : D.card_step_px)))
+                    range: [D.card_slider_px[0], maxWidth],
+                    value: width,
+                    step: D.card_step_px,
+                    stepCoarse: D.card_step_coarse_px,
+                    requireInput: false, // checked below, with the other plausibility checks
+                    digits: 1,
+                    onChange: (value) => {
+                        width = value
                         draw()
                     },
                 })
                 if (noCard) return null
-                const problem = cardProblem(width, result.n_steps)
+                const problem = cardProblem(width, result.n_changes)
                 checks.push({
-                    width_px: width,
-                    n_steps: result.n_steps,
+                    width_px: round(width, 1),
+                    n_changes: result.n_changes,
+                    n_key_steps: result.n_key_steps,
+                    n_drags: result.n_drags,
                     time: Math.round(result.time - t0),
                     implied_screen_mm: round(screen.width / (width / D.card_width_mm)),
                     problem: problem,
+                    trajectory: result.trajectory,
                 })
                 if (problem === null || checks.length > D.card_max_checks) {
                     return {
                         card_start_px: startWidth,
-                        card_width_px: width,
+                        card_width_px: round(width, 1),
                         px_per_mm: width / D.card_width_mm,
                         card_time: Math.round(result.time - t0),
-                        card_n_steps: checks.reduce((sum, c) => sum + c.n_steps, 0),
+                        card_n_changes: checks.reduce((sum, c) => sum + c.n_changes, 0),
                         card_plausible: problem === null,
                         card_checks: checks,
                     }
@@ -203,13 +215,15 @@ const Calibration = (() => {
         let missed = 0
         let note = ""
         while (sweeps.length < D.n_sweeps && sweeps.length + missed < D.max_sweeps) {
+            // The same two lines before and during the sweep, in the same place, so there is nothing new
+            // to read while the dot moves. Only the line below them (how to start, and a note after a
+            // missed sweep) is hidden during the sweep, without moving the two lines.
             prompt.innerHTML =
-                "<p>" + note + "<b>Right eye closed.</b> Left eye fixed on the <b>white square</b>.</p>" +
-                "<p>Press <span class='key'>space</span> to start the dot (" + (sweeps.length + 1) + " of " + D.n_sweeps + ").</p>"
+                "<p><b>Right eye closed</b> (or covered), left eye focuses on the <b>white square</b>.</p>" +
+                "<p>Press <span class='key'>space</span> when the red dot <b>disappears</b> from your peripheral vision.</p>" +
+                "<p id='bs-start'>" + note + "Press <span class='key'>space</span> to start (" + (sweeps.length + 1) + " of " + D.n_sweeps + ").</p>"
             await waitForKey(["Space"])
-            prompt.innerHTML =
-                "<p>Focus on the <b>white square</b>, not the red dot.</p>" +
-                "<p>Press <span class='key'>space</span> (or click) as soon as the red dot <b>disappears</b> from your peripheral vision.</p>"
+            document.getElementById("bs-start").style.visibility = "hidden"
             const x = await sweep(square, dot, squareX, pxPerMm)
             if (x === null) {
                 missed++

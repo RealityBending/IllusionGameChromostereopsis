@@ -27,7 +27,7 @@ two; viability concerns the task as a measurement, not the mechanism. Details:
 | Pilot | Task | Status |
 | ----- | ---- | ------ |
 | 1 | [experiment/pilot1/](https://realitybendinglab.com/IllusionGameChromostereopsis/experiment/pilot1/) | Done, n = 15. [Write-up](analysis/pilot1/pilot_analysis.pdf). Frozen (git tag `pilot1`). |
-| 2 | [experiment/pilot2/](experiment/pilot2/) | In design, not yet online. Desktop only: calibration, then tasks A (size), B (vernier), C (size matching), D (depth, optional). [Plan and predictions](experiment/pilot2/README.md). |
+| 2 | [experiment/pilot2/](experiment/pilot2/) | In design, not yet online. Desktop only: calibration, then tasks A (size), B (vernier), C (size matching), D (depth). [Plan and predictions](experiment/pilot2/README.md). |
 
 Add `?test` to a URL to try it without counting as data.
 
@@ -45,8 +45,8 @@ Add `?test` to a URL to try it without counting as data.
 | `density` | 0.5, 0.75, 1 | 0.5, 0.75, 1 (depth task: 1) |
 | Left/right larger | balanced within each strength level | also within each difference size |
 | Trials | 10 sets of 25 = 250 | 4 sets of 42 = 168 |
-| Other tasks | none | Calibration (card + blind spot); B, monocular vernier alignment on black and magenta (16 settings); C, red/blue disc size matching, both eyes then one (8 + 8); D, depth slider, one disc at a time (24, optional) |
-| Device | any, keyboard or touch | desktop or laptop, keyboard only |
+| Other tasks | none | Calibration (card + blind spot); B, monocular vernier alignment on black and magenta (16 settings); C, red/blue disc size matching, both eyes then one (8 + 8); D, depth slider, one disc at a time (24) |
+| Device | any, keyboard or touch | desktop or laptop, keyboard and mouse (sliders) |
 
 What each parameter does: [`AGENTS.md`](AGENTS.md#the-parameters). More on each pilot's changes:
 its `experiment/pilotN/README.md`.

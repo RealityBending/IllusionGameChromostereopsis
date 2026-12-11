@@ -1,12 +1,12 @@
 // Task D, depth report: the experimental design. Loads after taskA_size/design.js, whose shared
 // settings (DESIGN.fixed, DESIGN.exclude, DESIGN.fixation_duration, DESIGN.mask) it uses; helpers are
-// in ../common.js. Optional: `enabled: false` leaves it out of the session.
+// in ../common.js.
 //
 // One panel at a time (the left panel of task A's stimulus, centred; see experiment.js), with task
-// A's gap and colours. "Which looks nearer, the circle or the surrounding area?", answered on a
-// continuous slider from "Circle definitely nearer" through "No difference" to "Surround definitely
-// nearer" (coded +1 to -1 as `circle_nearer`, and as `red_nearer` once the disc's colour is taken
-// into account; the participant only sees the labels). A depth report has no correct answer: it
+// A's gap and colours. "Compared to the surround, the circle seems...", answered on a continuous slider
+// from "Much further away from me" through "Same distance" to "Much closer to me": the
+// direction and strength of the depth seen (coded -1 to +1 as `circle_nearer`, and as `red_nearer`
+// once the disc's colour is taken into account; the participant only sees the labels). A depth report has no correct answer: it
 // gives each participant a depth score and class under the same viewing conditions as tasks A to C.
 // Last in the session, so that the size judgements of task A are made before participants know the
 // study is about depth. Notes: AGENTS.md > Measuring perceived depth.
@@ -23,7 +23,6 @@
 // (RT is still recorded).
 
 const DEPTH_DESIGN = {
-    enabled: true, // false = the session ends after task C
     n_reps: 6, // per strength level and size; or an object giving it per strength level
     illusion_strength: [-1, 1], // no 0: see above
     factors: { size: [0.5, 1] }, // fully crossed with strength; varied, not planned as a test

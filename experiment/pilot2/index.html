@@ -44,14 +44,20 @@
                 max-width: 640px;
                 width: 100%;
             }
-            /* Task screens: no text selection, no cursor (except on task D's slider) */
+            /* Task screens: no text selection; no cursor where nothing is clicked (task A; task D shows
+               it for its slider) */
             #screen-trial,
             #screen-break,
             #screen-blindspot,
+            #screen-card,
             #screen-vernier,
             #screen-match {
                 -webkit-user-select: none;
                 user-select: none;
+            }
+            #screen-trial,
+            #screen-break,
+            #screen-blindspot {
                 cursor: none;
             }
             body.show-cursor #screen-trial {
@@ -207,6 +213,10 @@
             button.primary:hover {
                 background: #fff;
             }
+            /* A key symbol and the punctuation right after it stay on one line */
+            .nowrap {
+                white-space: nowrap;
+            }
             .key {
                 display: inline-block;
                 padding: 0 8px;
@@ -239,6 +249,11 @@
                 transform: translateX(-50%);
                 width: min(720px, 80vw);
                 text-align: center;
+            }
+            #slider-question {
+                margin-bottom: 6px;
+                color: #ccc;
+                font-size: 17px;
             }
             #slider-track {
                 position: relative;
@@ -273,20 +288,19 @@
                 border-radius: 50%;
                 background: #ddd;
             }
+            /* Each label centred under its tick: the two ends and the middle */
             #slider-labels {
-                display: flex;
-                justify-content: space-between;
+                position: relative;
+                height: 1.5em;
                 color: #aaa;
                 font-size: 15px;
             }
+            /* On one line, so that the slider stays as short as before and clear of the stimulus */
             #slider-labels span {
-                width: 33%;
-            }
-            #slider-labels span:first-child {
-                text-align: left;
-            }
-            #slider-labels span:last-child {
-                text-align: right;
+                position: absolute;
+                top: 0;
+                transform: translateX(-50%);
+                white-space: nowrap;
             }
             #slider-confirm {
                 margin-top: 10px;
@@ -298,6 +312,121 @@
             #slider-confirm:disabled {
                 opacity: 0.3;
                 cursor: default;
+            }
+            /* Adjustment slider (card match, tasks B and C; common.js > sliderAdjust): dim, so that it
+               adds little light. Tasks B and C: at the bottom of the screen, over the canvas */
+            .adj-slider {
+                width: min(640px, 70vw);
+                margin: 8px auto;
+                text-align: center;
+            }
+            #screen-vernier .adj-slider,
+            #screen-match .adj-slider {
+                position: absolute;
+                bottom: 40px;
+                left: 50%;
+                transform: translateX(-50%);
+                margin: 0;
+            }
+            .adj-track {
+                position: relative;
+                height: 36px;
+                cursor: pointer;
+                touch-action: none;
+            }
+            .adj-track::before {
+                content: "";
+                position: absolute;
+                left: 0;
+                right: 0;
+                top: 16px;
+                height: 4px;
+                background: #555;
+                border-radius: 2px;
+            }
+            /* Task B's magenta block: a white slider, to stand out from the background */
+            #screen-vernier.on-magenta .adj-track::before {
+                background: #fff;
+            }
+            #screen-vernier.on-magenta .adj-handle {
+                background: #fff;
+                box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+            }
+            .adj-handle {
+                position: absolute;
+                top: 6px;
+                width: 24px;
+                height: 24px;
+                margin-left: -12px;
+                border-radius: 50%;
+                background: #bbb;
+                pointer-events: none;
+            }
+            .adj-note {
+                min-height: 1.5em;
+                color: #fc6;
+                font-size: 16px;
+            }
+            .adj-note.flash {
+                animation: note-flash 0.9s ease-out;
+            }
+            @keyframes note-flash {
+                0%,
+                40% {
+                    color: #fff;
+                    text-shadow: 0 0 8px #fc6;
+                }
+                100% {
+                    color: #fc6;
+                    text-shadow: none;
+                }
+            }
+            .adj-confirm {
+                margin-top: 4px;
+                background: #111;
+                border-color: #444;
+                color: #aaa;
+                font-size: 15px;
+            }
+            /* Card match: the same as the page's other buttons (dimmed only over B and C's stimuli) */
+            #screen-card .adj-confirm {
+                background: #222;
+                border-color: #888;
+                color: #eee;
+                font-size: inherit;
+            }
+            #screen-card .adj-confirm:hover {
+                background: #333;
+            }
+            /* Cues in tasks B and C: faint, below the adjustable object (common.js > makeCue) */
+            .cue {
+                position: absolute;
+                transform: translate(-50%, 0);
+                color: rgba(255, 255, 255, 0.55);
+                font-size: 26px;
+                line-height: 1;
+                pointer-events: none;
+                opacity: 0;
+                white-space: nowrap;
+            }
+            /* Eye-cover figures (common.js > eyeFigure) */
+            .eye-figure {
+                display: block;
+                margin: 0 auto 8px;
+            }
+            .eye-row {
+                display: flex;
+                gap: 32px;
+                justify-content: center;
+                flex-wrap: wrap;
+                margin: 12px 0;
+            }
+            .eye-box {
+                margin: 0;
+                text-align: center;
+            }
+            .eye-box figcaption {
+                font-size: 16px;
             }
             /* Calibration */
             #card-rect {
@@ -491,7 +620,7 @@
                 <ul>
                     <li>Have a <b>bank card</b> (or any card of the same size) to hand: it is used to measure your screen.</li>
                     <li>Sit comfortably at about <b>arm's length</b> from your screen and try your best to <b>keep that position</b> throughout.</li>
-                    <li>Set your browser zoom to <b>100%</b> (<span class="key">Ctrl</span>/<span class="key">&#8984;</span> + <span class="key">0</span>).</li>
+                    <li>Set your browser zoom to <b>100%</b> (<span class="key">Ctrl</span>/<span class="key">&#8984;</span> + <span class="nowrap"><span class="key">0</span>).</span></li>
                     <li>Keep the <b>room lights on</b>.</li>
                 </ul>
                 <p>The next button will switch to full screen.</p>
@@ -588,7 +717,7 @@
         </section>
 
         <section id="screen-card" class="screen">
-            <div class="text" style="text-align: center">
+            <div class="text">
                 <h1>Step 1: screen size</h1>
                 <p>
                     Hold a <b>bank card</b> (or any card of that size, e.g. a driving licence) flat
@@ -596,13 +725,14 @@
                     edge.
                 </p>
                 <p>
-                    Use <span class="key">&larr;</span> and <span class="key">&rarr;</span> until the
-                    rectangle is <b>exactly as wide as the card</b> (hold <span class="key">Shift</span>
-                    for bigger steps). Then press <span class="key">Enter</span>.
+                    <b>Drag the slider</b> below until the rectangle is <b>exactly as wide as the
+                    card</b>.</p><p>For fine-tuning, use <span class="key">&larr;</span> and
+                    <span class="nowrap"><span class="key">&rarr;</span>.</span></p><p>Then press <span class="nowrap"><span class="key">Enter</span>.</span>
                 </p>
             </div>
-            <p id="card-note" class="text" style="display: none; color: #fc6; text-align: center"></p>
+            <p id="card-note" class="text" style="display: none; color: #fc6"></p>
             <div id="card-rect"></div>
+            <div id="card-slider"></div>
             <button id="no-card">I don't have a card (this will end the study)</button>
         </section>
 
@@ -619,6 +749,7 @@
                     <b>Close your RIGHT eye</b> (or cover it with your hand): you only use your
                     <b>left eye</b> for this step.
                 </p>
+                <div class="eye-row" id="bs-figure"></div>
                 <p>
                     Keep your left eye <b>fixed on the white square</b> on the right of the screen the
                     whole time. A red dot will start next to it and move slowly to the left. <b>Don't
@@ -644,7 +775,7 @@
             <div class="text">
                 <h1>Task 1</h1>
                 <p>
-                    There are <b><span id="n-tasks">four</span> tasks</b>. Each will be explained before
+                    There are <b>four tasks</b>. Each will be explained before
                     it starts.
                 </p>
                 <p>
@@ -687,6 +818,7 @@
             <div id="fixation">+</div>
             <canvas id="stimulus" width="800" height="600"></canvas>
             <div id="depth-slider">
+                <div id="slider-question">Compared to the surround, the circle seems...</div>
                 <div id="slider-track">
                     <div class="tick" style="left: 0"></div>
                     <div class="tick" style="left: 50%"></div>
@@ -694,7 +826,7 @@
                     <div id="slider-handle"></div>
                 </div>
                 <div id="slider-labels">
-                    <span>Circle definitely nearer</span><span style="text-align: center">No difference</span><span>Surround definitely nearer</span>
+                    <span style="left: 0">Much further away from me</span><span style="left: 50%">Same distance</span><span style="left: 100%">Much closer to me</span>
                 </div>
                 <button id="slider-confirm" disabled>Confirm (Enter)</button>
             </div>
@@ -716,18 +848,17 @@
                 <p>Well done! The next tasks are much shorter.</p>
                 <p>
                     You will see two thin bars, a <b>red</b> one and a <b>blue</b> one, one above the
-                    other. Move the lower bar with <span class="key">&larr;</span> and
-                    <span class="key">&rarr;</span> until the two bars <b>appear in line with each other</b>. Hold <span class="key">Shift</span> for
-                    bigger steps. Press <span class="key">Enter</span> when they are lined up.
+                    other.</p><p><b>Drag the slider</b> at the bottom of the screen to move the lower bar
+                    until the two bars <b>appear in line with each other</b>. For fine-tuning, use
+                    <span class="key">&larr;</span> and <span class="nowrap"><span class="key">&rarr;</span>.</span></p><p>Press
+                    <span class="key">Enter</span> when they are lined up.
                 </p>
                 <p>
-                    Each time, you will be asked to <b>cover one eye</b> with your hand (gently, keeping
-                    it open behind your hand). Keep it covered until you press Enter. Afterwards you
-                    will be asked which eye you covered.
+                    Each time, you will be asked to <b>cover one eye</b> with your hand. Keep it covered until you press Enter.
                 </p>
+                <div class="eye-row" id="vernier-figures"></div>
                 <p>
-                    Take your time: precision matters more than speed here. Halfway through, the
-                    background changes colour.
+                    Take your time: precision matters more than speed here.
                 </p>
                 <p>Press <span class="key">space</span> to start.</p>
             </div>
@@ -737,8 +868,8 @@
             <canvas id="vernier-canvas"></canvas>
             <div id="vernier-prompt"></div>
             <div id="vernier-hint">
-                <span class="key">&larr;</span> <span class="key">&rarr;</span> move the lower bar
-                (hold <span class="key">Shift</span> for bigger steps) &nbsp;&middot;&nbsp;
+                Drag the slider to move the lower bar (<span class="key">&larr;</span>
+                <span class="key">&rarr;</span> to fine-tune) &nbsp;&middot;&nbsp;
                 <span class="key">Enter</span> when the bars are lined up
             </div>
             <div id="vernier-progress"></div>
@@ -749,16 +880,17 @@
             <div class="text">
                 <h1>Task 3</h1>
                 <p>
-                    Well done! Now for task 3, you will see two circles, a <b>red</b> one and a <b>blue</b> one. Use
-                    <span class="key">&uarr;</span> and <span class="key">&darr;</span> to make one of
-                    them larger or smaller until both circles look <b>the same size</b>. Hold
-                    <span class="key">Shift</span> for bigger steps. Press
+                    Well done! Now for task 3, you will see two circles, a <b>red</b> one and a <b>blue</b> one.</p><p>
+                    <b>Drag the slider</b> at the bottom of the screen to make one of them larger or
+                    smaller until both circles look <b>the same size</b>.</p><p>For fine-tuning, use
+                    <span class="key">&larr;</span> and <span class="nowrap"><span class="key">&rarr;</span>.</span></p><p>Press
                     <span class="key">Enter</span> when they look the same.
                 </p>
                 <p>
                     First you will be asked to have <b>both eyes open</b>, then to have <b>one eye
                     covered</b> by your hand. Take your time.
                 </p>
+                <div class="eye-row" id="match-figures"></div>
                 <p>Press <span class="key">space</span> to start.</p>
             </div>
         </section>
@@ -767,8 +899,8 @@
             <canvas id="match-canvas"></canvas>
             <div id="match-prompt"></div>
             <div id="match-hint">
-                <span class="key">&uarr;</span> larger &nbsp; <span class="key">&darr;</span> smaller
-                (hold <span class="key">Shift</span> for bigger steps) &nbsp;&middot;&nbsp;
+                Drag the slider: right = larger, left = smaller (<span class="key">&larr;</span>
+                <span class="key">&rarr;</span> to fine-tune) &nbsp;&middot;&nbsp;
                 <span class="key">Enter</span> when both circles look the same size
             </div>
             <div id="match-progress"></div>
@@ -780,17 +912,17 @@
                 <h1>Task 4</h1>
                 <p>Well done! The last task is short, it takes about 3 minutes.</p>
                 <p>
-                    You will see one circle at a time, with a surrounding area of another
-                    colour. Consider <b>which looks nearer to you: the circle or the surrounding
-                    area</b>, and how clearly. There is no right answer, and some people see no
-                    difference.
+                    You will see one circle at a time, on a surround of another colour. Consider
+                    <b>whether the circle seems closer to you than the surround or further away, and
+                    how strongly</b>. There is no right answer, and some people see no difference.
                 </p>
                 <p>
-                    <b>Click</b> on the scale below the circle, anywhere from "Circle definitely nearer"
-                    through "No difference" to "Surround definitely nearer". You can click again or drag
-                    to change it. Then press <span class="key">Enter</span>.
+                    <b>Click</b> on the scale below the circle, anywhere from "Much further
+                    away from me" through "Same distance" to "Much closer to me". You can click
+                    again or drag to change it. Then press <span class="nowrap"><span class="key">Enter</span>.</span>
                 </p>
                 <p>Keep both eyes open.</p>
+                <div class="eye-row" id="depth-figure"></div>
                 <button id="depth-button">Begin task 4</button>
             </div>
         </section>

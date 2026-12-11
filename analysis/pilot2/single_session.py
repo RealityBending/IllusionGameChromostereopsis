@@ -100,7 +100,10 @@ for top in ("red", "blue"):
     v = [t["offset_arcmin"] for t in B if t["top_color"] == top and t["background"] == "black"]
     print(f"  black, {top} on top: mean {st.mean(v):+.2f}")
 print("  start vs final (black): r =", round(st.correlation([t["start_offset_red_arcmin"] for t in B if t["background"]=="black"], [t["offset_arcmin"] for t in B if t["background"]=="black"]), 2))
-print("  arcmin per device px", B[0]["arcmin_per_device_px"], "; median steps", st.median(t["n_steps"] for t in B), "; median time", round(st.median(t["rt"] for t in B)/1000, 1), "s")
+changes = lambda t: t.get("n_changes", t.get("n_steps"))  # n_steps: sessions before the slider
+print("  arcmin per device px", B[0]["arcmin_per_device_px"], "; median changes", st.median(changes(t) for t in B), "; median time", round(st.median(t["rt"] for t in B)/1000, 1), "s")
+if "n_reversals" in B[0]:
+    print("  median reversals", st.median(t["n_reversals"] for t in B), "; median time to first change", round(st.median(t["rt_first_input"] or 0 for t in B)/1000, 1), "s")
 
 print("\n=== Task C ===")
 print("  eye checks failed:", sum(t["eye_check"] is False for t in C))
@@ -117,6 +120,9 @@ dd = st.mean(lb) - st.mean(lm); sed = math.sqrt(st.variance(lb)/len(lb) + st.var
 print(f"  binocular - monocular (log): {dd:+.3f} (SE {sed:.3f}) = {(math.exp(dd)-1)*100:+.1f}% red diameter")
 by = defaultdict(list)
 for t in C: by[t["condition"]].append(t["start_ratio"])
+if "n_reversals" in C[0]:
+    print("  median changes", st.median(t["n_changes"] for t in C), "; median reversals", st.median(t["n_reversals"] for t in C),
+          "; Enter refused", sum(t["n_refused"] for t in C), "times in", sum(t["n_refused"] > 0 for t in C), "settings")
 print("  start vs final ratio r =", round(st.correlation([t["start_ratio"] for t in C], [t["ratio"] for t in C]), 2), "; median time", round(st.median(t["rt"] for t in C)/1000, 1), "s")
 
 print("\n=== Task D ===")
